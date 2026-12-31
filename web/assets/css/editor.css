@@ -1,0 +1,309 @@
+/* 编辑器排版（M2-T1）。空白文档也要有可点击的落笔区，否则单击窗口中部
+   落在编辑区外，用户会以为编辑器不可用。 */
+.editor-host {
+  min-height: 240px;
+}
+
+/* 双视图（M2-T2）：所见即所得与 Markdown 源码互斥显示，源码用等宽字体。 */
+.source-view {
+  display: block;
+  width: 100%;
+  min-height: 420px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: none;
+  color: inherit;
+  line-height: 1.7;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 0.94em;
+  white-space: pre-wrap;
+  caret-color: var(--editor-caret);
+}
+
+.source-view::selection {
+  background: var(--editor-selection);
+}
+
+.source-view[hidden],
+.editor-host[hidden] {
+  display: none;
+}
+
+.editor-host .ProseMirror {
+  min-height: 320px;
+  outline: none;
+  line-height: 1.7;
+  caret-color: var(--editor-caret);
+}
+
+.editor-host .ProseMirror ::selection {
+  background: var(--editor-selection);
+}
+
+.editor-host .ProseMirror > * + * {
+  margin-top: 0.75em;
+}
+
+.editor-host .ProseMirror p {
+  margin: 0;
+}
+
+.editor-host .ProseMirror h1,
+.editor-host .ProseMirror h2,
+.editor-host .ProseMirror h3,
+.editor-host .ProseMirror h4,
+.editor-host .ProseMirror h5,
+.editor-host .ProseMirror h6 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.editor-host .ProseMirror h1 {
+  font-size: 1.8em;
+}
+
+.editor-host .ProseMirror h2 {
+  font-size: 1.45em;
+}
+
+.editor-host .ProseMirror h3 {
+  font-size: 1.2em;
+}
+
+.editor-host .ProseMirror h4,
+.editor-host .ProseMirror h5,
+.editor-host .ProseMirror h6 {
+  font-size: 1.05em;
+}
+
+.editor-host .ProseMirror ul,
+.editor-host .ProseMirror ol {
+  margin: 0;
+  padding-left: 1.6em;
+}
+
+.editor-host .ProseMirror blockquote {
+  margin: 0;
+  padding-left: 0.9em;
+  border-left: 3px solid var(--editor-quote-line);
+  color: var(--editor-quote-fg);
+}
+
+.editor-host .ProseMirror pre {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: var(--editor-code-bg);
+  color: var(--editor-code-fg);
+  overflow: auto;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 0.92em;
+}
+
+.editor-host .ProseMirror code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--editor-code-bg);
+  color: var(--editor-code-fg);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 0.92em;
+}
+
+.editor-host .ProseMirror pre code {
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+
+.editor-host .ProseMirror mark {
+  background: var(--editor-mark-bg);
+  color: inherit;
+}
+
+.editor-host .ProseMirror hr {
+  border: none;
+  border-top: 1px solid var(--editor-hr-line);
+}
+/* 公式（M2-T3）：排版交给 KaTeX，这里只管容器基线与失败徽标。 */
+.doci-math-inline {
+  display: inline;
+  padding: 0 1px;
+}
+
+.doci-math-block {
+  display: block;
+  margin: 0.6em 0;
+  text-align: center;
+  overflow-x: auto;
+}
+
+.doci-math-failed {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--ui-danger-bg);
+  color: var(--ui-danger-fg);
+  font-family: Consolas, "Cascadia Mono", monospace;
+}
+
+.doci-math-badge {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--ui-danger-bg-strong);
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+}
+/* 附件（M2-T4）：图片内嵌与文件卡片两种形态，尺码只跟随正文宽度。 */
+.doci-attachment {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.doci-attachment-image-wrap {
+  display: inline-block;
+}
+
+.doci-attachment-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.doci-attachment-file {
+  padding: 6px 10px;
+  border: 1px solid var(--ui-line);
+  background: var(--editor-block-bg);
+}
+
+.doci-attachment-icon {
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.doci-attachment-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.doci-attachment-name {
+  overflow: hidden;
+  font-size: 0.92em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.doci-attachment-meta {
+  font-size: 0.78em;
+  opacity: 0.7;
+}
+
+.doci-attachment-badge {
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--ui-chip);
+  font-size: 11px;
+}
+
+.doci-attachment-badge-error {
+  background: var(--ui-danger-bg-strong);
+  color: var(--ui-danger-fg);
+}
+
+.doci-attachment-del,
+.doci-attachment-export {
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.doci-attachment-del:hover,
+.doci-attachment-export:hover {
+  background: var(--ui-hover);
+  opacity: 1;
+}
+
+.doci-attachment-invalid,
+.doci-attachment-broken {
+  cursor: default;
+}
+/* 表格（M2-T7）：Excel 粘贴的表结构与合并单元格。 */
+.editor-host .ProseMirror table {
+  margin: 0.6em 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.editor-host .ProseMirror th,
+.editor-host .ProseMirror td {
+  position: relative;
+  min-width: 40px;
+  padding: 6px 8px;
+  border: 1px solid var(--editor-table-border);
+  vertical-align: top;
+  text-align: left;
+}
+
+.editor-host .ProseMirror th {
+  background: var(--editor-table-head-bg);
+  font-weight: 600;
+}
+
+.editor-host .ProseMirror .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ui-selected-bg);
+  pointer-events: none;
+}
+/* 超集原文块（M2-T8）：只读呈现，右上角标明"源码片段"。 */
+.doci-raw-block {
+  position: relative;
+  margin: 0.6em 0;
+  padding: 10px 12px 10px 12px;
+  border: 1px dashed var(--ui-control-border);
+  border-radius: 4px;
+  background: var(--editor-block-bg);
+}
+
+.doci-raw-badge {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--ui-chip);
+  font-size: 11px;
+}
+
+.doci-raw-source {
+  margin: 18px 0 0 0;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 0.88em;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+/* 行内脚注引用（M2-T8）：原文 `[^id]` 照抄，用浅底标出以免和正文混淆。 */
+.doci-footnote-ref {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--ui-hover);
+  font-size: 0.9em;
+}

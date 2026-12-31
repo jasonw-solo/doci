@@ -1,0 +1,12 @@
+# 统一为 LF，避免换行符差异污染 diff
+* text=auto eol=lf
+
+# 二进制资源
+*.png binary
+*.ico binary
+*.syso binary
+*.exe binary
+
+# PowerShell 脚本保持 CRLF，便于 Windows 直接执行
+*.ps1 text eol=crlf
+*.bat text eol=crlf

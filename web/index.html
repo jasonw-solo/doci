@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="win11-light">
+<head>
+  <meta charset="utf-8">
+  <!-- CSP（R-5.4.12）：外链一律禁止，页面只从本地加载；连接仅限同源（IPC 不走网络）。
+       mygo 的前端服务没有注入响应头的钩子，因此用等价效果的 meta 声明。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; worker-src blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>doci</title>
+  <link rel="stylesheet" href="/vendor/bootstrap/bootstrap@5.3.9/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/assets/css/skins.css">
+  <link rel="stylesheet" href="/assets/css/shell.css">
+  <link rel="stylesheet" href="/assets/css/editor.css">
+  <link rel="stylesheet" href="/vendor/katex/katex@0.16.11/dist/katex.min.css">
+  <!-- IMPORTMAP:STARTUP:BEGIN -->
+<script type="importmap">
+{
+  "imports": {
+    "@open-file-viewer/core": "/vendor/preview/@open-file-viewer/core@1.0.0/dist/index.js",
+    "@stackline/xlsx": "/vendor/preview/@stackline/xlsx@1.0.6/xlsx.mjs",
+    "@tiptap/core": "/vendor/editor/@tiptap/core@3.35.3/dist/index.js",
+    "@tiptap/core/jsx-runtime": "/vendor/editor/@tiptap/core@3.35.3/jsx-runtime/index.js",
+    "@tiptap/extension-blockquote": "/vendor/editor/@tiptap/extension-blockquote@3.35.3/dist/index.js",
+    "@tiptap/extension-bold": "/vendor/editor/@tiptap/extension-bold@3.35.3/dist/index.js",
+    "@tiptap/extension-code": "/vendor/editor/@tiptap/extension-code@3.35.3/dist/index.js",
+    "@tiptap/extension-code-block": "/vendor/editor/@tiptap/extension-code-block@3.35.3/dist/index.js",
+    "@tiptap/extension-document": "/vendor/editor/@tiptap/extension-document@3.35.3/dist/index.js",
+    "@tiptap/extension-hard-break": "/vendor/editor/@tiptap/extension-hard-break@3.35.3/dist/index.js",
+    "@tiptap/extension-heading": "/vendor/editor/@tiptap/extension-heading@3.35.3/dist/index.js",
+    "@tiptap/extension-horizontal-rule": "/vendor/editor/@tiptap/extension-horizontal-rule@3.35.3/dist/index.js",
+    "@tiptap/extension-image": "/vendor/editor/@tiptap/extension-image@3.35.3/dist/index.js",
+    "@tiptap/extension-italic": "/vendor/editor/@tiptap/extension-italic@3.35.3/dist/index.js",
+    "@tiptap/extension-link": "/vendor/editor/@tiptap/extension-link@3.35.3/dist/index.js",
+    "@tiptap/extension-list": "/vendor/editor/@tiptap/extension-list@3.35.3/dist/index.js",
+    "@tiptap/extension-paragraph": "/vendor/editor/@tiptap/extension-paragraph@3.35.3/dist/index.js",
+    "@tiptap/extension-strike": "/vendor/editor/@tiptap/extension-strike@3.35.3/dist/index.js",
+    "@tiptap/extension-table": "/vendor/editor/@tiptap/extension-table@3.35.3/dist/index.js",
+    "@tiptap/extension-text": "/vendor/editor/@tiptap/extension-text@3.35.3/dist/index.js",
+    "@tiptap/extension-underline": "/vendor/editor/@tiptap/extension-underline@3.35.3/dist/index.js",
+    "@tiptap/extensions": "/vendor/editor/@tiptap/extensions@3.35.3/dist/index.js",
+    "@tiptap/markdown": "/vendor/editor/@tiptap/markdown@3.35.3/dist/index.js",
+    "@tiptap/pm/commands": "/vendor/editor/@tiptap/pm@3.35.3/dist/commands/index.js",
+    "@tiptap/pm/dropcursor": "/vendor/editor/@tiptap/pm@3.35.3/dist/dropcursor/index.js",
+    "@tiptap/pm/gapcursor": "/vendor/editor/@tiptap/pm@3.35.3/dist/gapcursor/index.js",
+    "@tiptap/pm/history": "/vendor/editor/@tiptap/pm@3.35.3/dist/history/index.js",
+    "@tiptap/pm/keymap": "/vendor/editor/@tiptap/pm@3.35.3/dist/keymap/index.js",
+    "@tiptap/pm/model": "/vendor/editor/@tiptap/pm@3.35.3/dist/model/index.js",
+    "@tiptap/pm/schema-list": "/vendor/editor/@tiptap/pm@3.35.3/dist/schema-list/index.js",
+    "@tiptap/pm/state": "/vendor/editor/@tiptap/pm@3.35.3/dist/state/index.js",
+    "@tiptap/pm/tables": "/vendor/editor/@tiptap/pm@3.35.3/dist/tables/index.js",
+    "@tiptap/pm/transform": "/vendor/editor/@tiptap/pm@3.35.3/dist/transform/index.js",
+    "@tiptap/pm/view": "/vendor/editor/@tiptap/pm@3.35.3/dist/view/index.js",
+    "@tiptap/starter-kit": "/vendor/editor/@tiptap/starter-kit@3.35.3/dist/index.js",
+    "docx-preview": "/vendor/preview/docx-preview@0.3.7/dist/docx-preview.mjs",
+    "dompurify": "/vendor/preview/dompurify@3.5.2/dist/purify.es.mjs",
+    "jszip": "/assets/js/lib/jszip-esm.js",
+    "linkifyjs": "/vendor/editor/linkifyjs@4.4.0/dist/linkify.mjs",
+    "marked": "/vendor/editor/marked@17.0.6/lib/marked.esm.js",
+    "orderedmap": "/vendor/editor/orderedmap@2.1.1/dist/index.js",
+    "pako": "/vendor/preview/pako@2.2.0/dist/pako.esm.mjs",
+    "pdfjs-dist": "/vendor/preview/pdfjs-dist@4.10.38/build/pdf.mjs",
+    "prosemirror-commands": "/vendor/editor/prosemirror-commands@1.7.3/dist/index.js",
+    "prosemirror-dropcursor": "/vendor/editor/prosemirror-dropcursor@1.8.4/dist/index.js",
+    "prosemirror-gapcursor": "/vendor/editor/prosemirror-gapcursor@1.4.1/dist/index.js",
+    "prosemirror-history": "/vendor/editor/prosemirror-history@1.5.3/dist/index.js",
+    "prosemirror-keymap": "/vendor/editor/prosemirror-keymap@1.2.3/dist/index.js",
+    "prosemirror-model": "/vendor/editor/prosemirror-model@1.26.0/dist/index.js",
+    "prosemirror-schema-list": "/vendor/editor/prosemirror-schema-list@1.6.1/dist/index.js",
+    "prosemirror-state": "/vendor/editor/prosemirror-state@1.4.4/dist/index.js",
+    "prosemirror-tables": "/vendor/editor/prosemirror-tables@1.8.5/dist/index.js",
+    "prosemirror-transform": "/vendor/editor/prosemirror-transform@1.14.0/dist/index.js",
+    "prosemirror-view": "/vendor/editor/prosemirror-view@1.46.0/dist/index.js",
+    "rope-sequence": "/vendor/editor/rope-sequence@1.3.4/dist/index.js",
+    "w3c-keyname": "/vendor/editor/w3c-keyname@2.2.8/index.js",
+    "xlsx": "/vendor/preview/@stackline/xlsx@1.0.6/xlsx.mjs"
+  },
+  "scopes": {
+    "/vendor/preview/": {
+      "marked": "/vendor/preview/marked@18.0.0/lib/marked.esm.js"
+    }
+  }
+}
+</script>
+<!-- IMPORTMAP:STARTUP:END -->
+  <!-- IMPORTMAP:PREVIEW:BEGIN -->
+
+<!-- IMPORTMAP:PREVIEW:END -->
+</head>
+<body>
+  <div class="app">
+    <header class="app-bar">
+      <span class="app-name">doci</span>
+      <span class="app-title" id="doc-title">未命名文档</span>
+      <div class="view-switch" role="group" aria-label="视图">
+        <button class="btn btn-sm btn-outline-secondary" id="view-wysiwyg" data-view="wysiwyg"
+          type="button">所见即所得</button>
+        <button class="btn btn-sm btn-outline-secondary" id="view-source" data-view="source"
+          type="button">Markdown 源码</button>
+      </div>
+      <span class="app-count" id="doc-count"></span>
+      <span class="app-status" id="status">正在连接 Go 服务…</span>
+    </header>
+    <!-- 菜单栏与工具栏都是页面内自绘（D12），次序固定：app-bar → menu-bar → toolbar（design §2.4.8）。 -->
+    <div class="menu-bar" id="menu-bar" role="menubar" aria-label="主菜单"></div>
+    <div class="toolbar" id="toolbar" role="toolbar" aria-label="格式工具栏"></div>
+    <div class="find-bar" id="find-bar" hidden>
+      <input class="form-control form-control-sm find-input" id="find-input" type="text" placeholder="查找"
+        autocomplete="off" spellcheck="false">
+      <input class="form-control form-control-sm find-input" id="replace-input" type="text" placeholder="替换为"
+        autocomplete="off" spellcheck="false">
+      <span class="find-count" id="find-count" title="匹配数量">0</span>
+      <button class="btn btn-sm btn-outline-secondary" id="find-prev" type="button">上一处</button>
+      <button class="btn btn-sm btn-outline-secondary" id="find-next" type="button">下一处</button>
+      <button class="btn btn-sm btn-outline-secondary" id="find-replace-all" type="button">全部替换</button>
+      <button class="btn btn-sm btn-outline-secondary" id="find-close" type="button">关闭</button>
+    </div>
+    <div class="draft-banner" id="data-banner" hidden>
+      <span class="draft-banner-text" id="data-banner-text"></span>
+      <button class="btn btn-sm btn-primary" id="data-banner-detail" type="button">查看数据目录</button>
+      <button class="btn btn-sm btn-outline-secondary" id="data-banner-close" type="button">知道了</button>
+    </div>
+    <div class="draft-banner" id="draft-banner" hidden>
+      <span class="draft-banner-text" id="draft-banner-text"></span>
+      <button class="btn btn-sm btn-primary" id="draft-restore" type="button">恢复</button>
+      <button class="btn btn-sm btn-outline-secondary" id="draft-ignore" type="button">忽略</button>
+      <button class="btn btn-sm btn-outline-secondary" id="draft-delete" type="button">删除</button>
+    </div>
+    <!-- 打开大容器（>100MB）的进度条，可取消（M5-T6、R-5.5.9）。 -->
+    <div class="draft-banner open-progress" id="open-progress" hidden>
+      <span class="draft-banner-text" id="open-progress-text"></span>
+      <div class="open-progress-track" aria-hidden="true">
+        <div class="open-progress-fill" id="open-progress-fill"></div>
+      </div>
+      <button class="btn btn-sm btn-outline-secondary" id="open-progress-cancel" type="button">取消</button>
+    </div>
+    <main class="app-body">
+      <aside class="outline-pane" aria-label="文档导航">
+        <div class="outline-title">最近文档</div>
+        <nav class="recent-list" id="recent-list"></nav>
+        <div class="outline-title">大纲</div>
+        <nav class="outline-list" id="outline-list"></nav>
+        <div class="outline-title">附件</div>
+        <nav class="attach-list" id="attach-list"></nav>
+      </aside>
+      <div class="pane-grip" id="pane-grip" role="separator" aria-orientation="vertical"
+        aria-label="调整侧栏宽度"></div>
+      <div class="editor-host" id="editor-host"></div>
+      <textarea class="source-view" id="source-view" spellcheck="false" aria-label="Markdown 源码"
+        hidden></textarea>
+    </main>
+  </div>
+  <div class="attach-menu" id="attach-menu" role="menu" hidden>
+    <button type="button" class="attach-menu-item" role="menuitem" data-action="export">导出附件</button>
+    <button type="button" class="attach-menu-item" role="menuitem" data-action="delete">删除附件</button>
+  </div>
+  <dialog id="link-dialog">
+    <form method="dialog">
+      <h2 class="h6 mb-3" id="link-dialog-title">链接地址</h2>
+      <input class="form-control" id="link-dialog-input" type="text" autocomplete="off" spellcheck="false">
+      <div class="d-flex justify-content-end gap-2 mt-3">
+        <button class="btn btn-sm btn-primary" type="submit" value="ok">确定</button>
+        <button class="btn btn-sm btn-secondary" type="submit" value="cancel">取消</button>
+      </div>
+    </form>
+  </dialog>
+  <div class="menu-layer" id="menu-layer"></div>
+  <dialog id="shortcuts-dialog">
+    <form method="dialog">
+      <h2 class="h6 mb-3">快捷键一览</h2>
+      <dl class="shortcut-list" id="shortcut-list"></dl>
+      <div class="d-flex justify-content-end mt-3">
+        <button class="btn btn-sm btn-primary" type="submit" value="ok">知道了</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="about-dialog">
+    <form method="dialog">
+      <h2 class="h6 mb-3" id="about-title">关于 doci</h2>
+      <dl class="shortcut-list" id="about-list"></dl>
+      <div class="d-flex justify-content-end gap-2 mt-3">
+        <button class="btn btn-sm btn-outline-secondary" id="about-open-dir" type="button">打开数据目录</button>
+        <button class="btn btn-sm btn-primary" type="submit" value="ok">关闭</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="confirm-dialog">
+    <form method="dialog">
+      <p class="confirm-text" id="confirm-dialog-text"></p>
+      <div class="d-flex justify-content-end gap-2 mt-3">
+        <button class="btn btn-sm btn-primary" id="confirm-dialog-ok" type="submit" value="ok">继续</button>
+        <button class="btn btn-sm btn-outline-secondary" id="confirm-dialog-third" type="submit" value="third"
+          hidden>不保存</button>
+        <button class="btn btn-sm btn-secondary" type="submit" value="cancel">取消</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="attach-dialog" class="attach-dialog">
+    <div class="attach-dialog-bar">
+      <span class="attach-dialog-title" id="attach-dialog-title">附件预览</span>
+      <button class="btn btn-sm btn-outline-secondary" id="attach-dialog-close" type="button">关闭</button>
+    </div>
+    <div class="attach-host" id="attach-host" tabindex="-1"></div>
+  </dialog>
+  <script>
+    // 诊断用：记录注入状态，供启动脚本在失败时带进标题（M0 通过后移除）。
+    document.documentElement.dataset.diag =
+      "mygo=" + typeof window.mygo + ",webview=" + typeof window.chrome?.webview;
+  </script>
+  <!-- KaTeX 的 dist 只有 UMD 构建，先以 classic script 挂到全局再启动模块。 -->
+  <script src="/vendor/katex/katex@0.16.11/dist/katex.min.js"></script>
+  <script type="module" src="/assets/js/shell.js"></script>
+</body>
+</html>

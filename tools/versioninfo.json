@@ -1,0 +1,25 @@
+{
+  "FixedFileInfo": {
+    "FileVersion": { "Major": 1, "Minor": 0, "Patch": 0, "Build": 0 },
+    "ProductVersion": { "Major": 1, "Minor": 0, "Patch": 0, "Build": 0 },
+    "FileFlagsMask": "3f",
+    "FileFlags": "00",
+    "FileOS": "040004",
+    "FileType": "01",
+    "FileSubType": "00"
+  },
+  "StringFileInfo": {
+    "Comments": "doci 本地文档：Markdown 编辑与附件预览，正文与附件内嵌在一个 .doci 文件里。",
+    "CompanyName": "jason-solo@foxmail.com",
+    "FileDescription": "doci",
+    "FileVersion": "1.0.0.0",
+    "InternalName": "doci",
+    "LegalCopyright": "© 2026 jason-solo@foxmail.com · 保留所有权利",
+    "OriginalFilename": "doci.exe",
+    "ProductName": "doci",
+    "ProductVersion": "1.0.0.0"
+  },
+  "VarFileInfo": {
+    "Translation": { "LangID": "0804", "CharsetID": "04B0" }
+  }
+}

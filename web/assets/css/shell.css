@@ -1,0 +1,925 @@
+/* Shell layout: one header bar plus a scrolling body (M0 skeleton). */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.app-bar {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--ui-line-soft);
+  background: var(--ui-bg);
+  flex: 0 0 auto;
+}
+
+.app-name {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.app-title {
+  font-weight: 500;
+}
+
+.app-count {
+  margin-left: auto;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.app-status {
+  font-size: 12px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ui-status-bg);
+  color: var(--ui-status-fg);
+  margin-left: 12px;
+  max-width: 46ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 恢复草稿横幅（M2-T10）：只在启动或打开文档时发现未保存草稿才出现。 */
+.draft-banner {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--ui-line-soft);
+  background: var(--ui-warn-bg);
+  color: var(--ui-warn-fg);
+  font-size: 13px;
+  flex: 0 0 auto;
+}
+
+/* 作者样式会盖掉 hidden 属性的默认 display:none，这里补回来。 */
+.draft-banner[hidden] {
+  display: none;
+}
+
+.draft-banner-text {
+  margin-right: auto;
+}
+
+/* 打开大容器的进度条（M5-T6、R-5.5.9）：>100MB 才显示，可取消。 */
+.open-progress-track {
+  flex: 0 0 220px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--ui-line-soft);
+}
+
+.open-progress-fill {
+  width: 0;
+  height: 100%;
+  background: var(--ui-line-focus);
+  transition: width 0.12s linear;
+}
+
+/* 视图切换入口只有这两个按钮（R-5.2.8：禁止第三视图）。 */
+.view-switch {
+  display: flex;
+  gap: 4px;
+  align-self: center;
+}
+
+/* 链接地址输入（M4-T12）：页面内独立文本输入，只收 URL，不采集文件路径。 */
+#link-dialog {
+  min-width: 420px;
+  padding: 18px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 6px;
+}
+
+/* 菜单栏（M4-T10）：一行 6 个标题；下拉层挂在 #menu-layer（fixed，不参与文档流）。
+   颜色全部取自 skins.css 的 --ui-menu-* 变量，本文件不写颜色字面量。 */
+.menu-bar {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--ui-menu-border);
+  background: var(--ui-menu-bg);
+  flex: 0 0 auto;
+}
+
+.menu-title {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ui-menu-fg);
+  font-size: 13px;
+}
+
+.menu-title:hover,
+.menu-title.open,
+.menu-title[aria-expanded="true"] {
+  background: var(--ui-menu-hover);
+  color: var(--ui-menu-hover-fg);
+}
+
+.menu-title:focus-visible,
+.menu-item:focus-visible,
+.tool-btn:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+
+.menu-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.menu-layer .menu-dropdown {
+  position: fixed;
+  pointer-events: auto;
+  min-width: 190px;
+  padding: 4px;
+  border: 1px solid var(--ui-menu-border);
+  border-radius: 6px;
+  background: var(--ui-menu-bg);
+  color: var(--ui-menu-fg);
+  box-shadow: 0 8px 24px var(--ui-menu-shadow);
+}
+
+.menu-dropdown[hidden] {
+  display: none;
+}
+
+.menu-item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.menu-item:hover,
+.menu-item:focus {
+  background: var(--ui-menu-hover);
+  color: var(--ui-menu-hover-fg);
+}
+
+.menu-item[aria-disabled="true"] {
+  color: var(--ui-menu-disabled-fg);
+  cursor: default;
+}
+
+.menu-item[aria-disabled="true"]:hover {
+  background: none;
+}
+
+.menu-check {
+  color: var(--ui-menu-check);
+  font-size: 12px;
+}
+
+.menu-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-item-key {
+  color: var(--ui-menu-fg);
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+.menu-item[aria-disabled="true"] .menu-item-key,
+.menu-arrow {
+  color: var(--ui-menu-disabled-fg);
+}
+
+.menu-arrow {
+  font-size: 11px;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--ui-menu-border);
+}
+
+/* 工具栏（M4-T11）：一行 15 个控件，禁止换行与横向滚动；密度走 --toolbar-* 变量。 */
+.toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--toolbar-gap, 4px);
+  align-items: center;
+  padding: var(--toolbar-pad, 4px 10px);
+  overflow: hidden;
+  border-bottom: 1px solid var(--ui-tool-border);
+  background: var(--ui-tool-bg);
+  flex: 0 0 auto;
+}
+
+.toolbar[data-density="compact"] {
+  --toolbar-gap: 2px;
+  --toolbar-pad: 2px 6px;
+}
+
+.tool-btn {
+  flex: 0 0 auto;
+  min-width: 26px;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--ui-menu-fg);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.tool-btn:hover:not(:disabled) {
+  background: var(--ui-tool-hover);
+}
+
+.tool-btn.is-pressed {
+  background: var(--ui-tool-active);
+  border-color: var(--ui-tool-border);
+}
+
+.tool-btn:disabled {
+  color: var(--ui-menu-disabled-fg);
+  cursor: default;
+}
+
+.tool-btn[data-action-id="format.bold"] {
+  font-weight: 700;
+}
+
+.tool-btn[data-action-id="format.italic"] {
+  font-style: italic;
+}
+
+.tool-btn[data-action-id="format.strike"] {
+  text-decoration: line-through;
+}
+
+.tool-dropdown::after {
+  content: "▾";
+  margin-left: 2px;
+  font-size: 10px;
+  opacity: 0.75;
+}
+
+.toolbar[data-density="compact"] .tool-btn {
+  min-width: 22px;
+  padding: 1px 2px;
+  font-size: 12px;
+}
+
+/* 快捷键一览（M4-T10 帮助 → 快捷键）。 */
+#shortcuts-dialog {
+  min-width: 320px;
+  max-width: 460px;
+  padding: 18px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 6px;
+}
+
+/* 关于与数据目录（M5-T2）：复用快捷键一览的列表样式，长路径可换行。 */
+#about-dialog {
+  min-width: 360px;
+  max-width: 560px;
+  padding: 18px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 6px;
+}
+
+#about-list dt {
+  white-space: nowrap;
+}
+
+#about-list dd {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.shortcut-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.shortcut-list dt {
+  color: var(--ui-fg-muted);
+  font-family: Consolas, "Cascadia Mono", monospace;
+}
+
+.shortcut-list dd {
+  margin: 0;
+}
+
+/* 页面内确认框（M3-T4）：>20MB 插入、删除被引用附件都走这里，
+   禁止 window.confirm 阻塞脚本线程。 */
+#confirm-dialog {
+  min-width: 360px;
+  max-width: 480px;
+  padding: 18px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 6px;
+}
+
+.confirm-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+/* 查找替换栏（M2-T6）：Ctrl+F 才出现，不占用正文视图。 */
+.find-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--ui-line-soft);
+}
+
+.find-bar[hidden] {
+  display: none;
+}
+
+.find-input {
+  width: 180px;
+}
+
+.find-count {
+  min-width: 2ch;
+  font-size: 12px;
+  opacity: 0.75;
+  text-align: right;
+}
+
+.app-body {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 18px;
+  align-items: flex-start;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 14px;
+}
+
+.app-body::-webkit-scrollbar,
+.outline-pane::-webkit-scrollbar,
+.source-view::-webkit-scrollbar,
+.editor-host .ProseMirror pre::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.app-body::-webkit-scrollbar-track,
+.outline-pane::-webkit-scrollbar-track,
+.source-view::-webkit-scrollbar-track,
+.editor-host .ProseMirror pre::-webkit-scrollbar-track {
+  background: var(--ui-scrollbar-track);
+}
+
+.app-body::-webkit-scrollbar-thumb,
+.outline-pane::-webkit-scrollbar-thumb,
+.source-view::-webkit-scrollbar-thumb,
+.editor-host .ProseMirror pre::-webkit-scrollbar-thumb {
+  border-radius: 5px;
+  background: var(--ui-scrollbar-thumb);
+}
+
+.app-body::-webkit-scrollbar-thumb:hover,
+.outline-pane::-webkit-scrollbar-thumb:hover,
+.source-view::-webkit-scrollbar-thumb:hover,
+.editor-host .ProseMirror pre::-webkit-scrollbar-thumb:hover {
+  background: var(--ui-scrollbar-thumb-hover);
+}
+
+/* 大纲（M2-T5）：随正文滚动区吸顶；窄窗口收起，正文独占宽度。 */
+.outline-pane {
+  position: sticky;
+  top: 0;
+  flex: 0 0 var(--sidebar-w, 180px);
+  width: var(--sidebar-w, 180px);
+  max-height: calc(100vh - 96px);
+  padding-right: 12px;
+  overflow: auto;
+  border-right: 1px solid var(--ui-line-soft);
+  font-size: 13px;
+}
+
+/* 作者样式会盖掉 hidden 属性的默认 display:none，侧栏开关靠它收起（M4-T10）。 */
+.outline-pane[hidden] {
+  display: none;
+}
+
+/* 侧栏宽度拖拽条（M5-T4）：负外边距抵消 .app-body 的间距，不改变正文起点。 */
+.pane-grip {
+  flex: 0 0 6px;
+  align-self: stretch;
+  min-height: 120px;
+  margin: 0 -12px;
+  border-radius: 3px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.pane-grip:hover,
+.pane-grip:active {
+  background: var(--ui-line-soft);
+}
+
+.pane-grip[hidden] {
+  display: none;
+}
+
+.outline-title {
+  margin-bottom: 6px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.outline-item {
+  display: block;
+  width: 100%;
+  padding: 3px 8px 3px calc(8px + var(--depth, 0) * 14px);
+  overflow: hidden;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+}
+
+.outline-item:hover {
+  background: var(--ui-hover);
+}
+
+.outline-item[data-level="1"] {
+  font-weight: 600;
+}
+
+.outline-empty {
+  padding: 3px 8px;
+  opacity: 0.6;
+}
+
+/* 最近文档（M2-T9）：12 条封顶，缺失项灰显并带"缺失"标记。 */
+.recent-list {
+  margin-bottom: 12px;
+}
+
+.recent-item {
+  display: block;
+  width: 100%;
+  padding: 3px 8px;
+  overflow: hidden;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+}
+
+.recent-item:hover {
+  background: var(--ui-hover);
+}
+
+.recent-item[data-missing="true"] {
+  opacity: 0.6;
+}
+
+.recent-missing {
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--ui-chip);
+  font-size: 11px;
+}
+
+.recent-empty {
+  padding: 3px 8px;
+  opacity: 0.6;
+}
+
+/* 附件列表（M3-T8）：条数与 document.json.attachments 一致，
+   点击定位正文附件块，右键菜单导出/删除；颜色只来自 skins.css 变量。 */
+.attach-list {
+  margin-bottom: 12px;
+}
+
+.attach-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 6px;
+  row-gap: 1px;
+  width: 100%;
+  padding: 3px 8px;
+  color: inherit;
+  text-align: left;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.attach-item:hover {
+  background: var(--ui-hover);
+}
+
+.attach-item[data-status="damaged"] .attach-name {
+  text-decoration: line-through;
+}
+
+.attach-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attach-meta {
+  grid-column: 1;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--ui-fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attach-badge {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--ui-chip);
+  font-size: 11px;
+}
+
+.attach-badge[data-kind="error"] {
+  background: var(--ui-danger-bg-strong);
+  color: var(--ui-danger-fg);
+}
+
+/* 附件右键菜单（M3-T8，D12）：页面内自绘，跟随皮肤变量，不使用原生菜单。 */
+.attach-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 132px;
+  padding: 4px;
+  border: 1px solid var(--ui-menu-border);
+  border-radius: 6px;
+  background: var(--ui-menu-bg);
+  color: var(--ui-menu-fg);
+  box-shadow: 0 6px 18px var(--ui-menu-shadow);
+}
+
+.attach-menu[hidden] {
+  display: none;
+}
+
+.attach-menu-item {
+  display: block;
+  width: 100%;
+  padding: 4px 10px;
+  color: inherit;
+  text-align: left;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font-size: 13px;
+}
+
+.attach-menu-item:hover,
+.attach-menu-item:focus-visible {
+  background: var(--ui-menu-hover);
+  color: var(--ui-menu-hover-fg);
+}
+
+.attach-menu-item:disabled {
+  color: var(--ui-menu-disabled-fg);
+  cursor: default;
+}
+
+.attach-empty {
+  padding: 3px 8px;
+  opacity: 0.6;
+}
+
+.editor-host,
+.source-view {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .outline-pane,
+  .pane-grip {
+    display: none;
+  }
+}
+
+
+/* Preview smoke host (M0 checks only; the real panel arrives with M4). */
+.preview-host {
+  height: 420px;
+  margin-top: 12px;
+  overflow: auto;
+  border: 1px solid var(--ui-line-soft);
+  border-radius: 4px;
+}
+
+/* 附件预览面板（M2-T4 接到卡片点击；完整预览交互在 M4）。
+   类名避开 `preview-` 前缀：verify-vendor 的 firstpaint 检查把它当预览族资源。 */
+.attach-dialog {
+  width: min(1080px, 92vw);
+  height: min(760px, 88vh);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 10px;
+}
+
+.attach-dialog-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.attach-dialog-title {
+  overflow: hidden;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.attach-dialog .attach-host {
+  height: calc(100% - 45px);
+  margin-top: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.doci-preview-text {
+  margin: 0;
+  padding: 10px;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 超限提示（R-5.4.10）：只引用皮肤变量，四套皮肤自动跟随。 */
+.doci-preview-note {
+  margin: 8px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--ui-line-soft);
+  border-radius: 6px;
+  color: var(--ui-warn-fg);
+  background: var(--ui-warn-bg);
+  font-size: 12px;
+}
+
+.doci-preview-mdbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--ui-line-soft);
+}
+
+.doci-preview-mdview {
+  padding: 0 12px 12px;
+}
+
+.doci-preview-loading,
+.doci-preview-failed,
+.doci-preview-unsupported,
+.doci-attach-loading,
+.doci-attach-failed {
+  padding: 12px;
+  font-size: 13px;
+}
+
+.doci-preview-failed,
+.doci-attach-failed {
+  color: var(--ui-danger-fg);
+}
+
+.doci-preview-loading,
+.doci-attach-loading {
+  color: var(--ui-fg-muted);
+}
+
+.doci-preview-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.doci-preview-unsupported button {
+  margin-top: 8px;
+  margin-right: 8px;
+}
+
+/* 预览组件首次预览才加载其自带样式（loader.js），且把 --ofv-* 直接声明在
+   .ofv-root/.ofv-theme-dark 上，会盖掉 html 上的同名皮肤变量。外层 stage 把
+   8 个皮肤变量登记成传递别名，内层 .ofv-root 再把组件变量改接过去；其余 3 个
+   组件变量用通用皮肤变量补齐，避免四套皮肤出现组件固定配色或白底残留。 */
+.doci-preview-stage {
+  --doci-ofv-bg: var(--ofv-bg);
+  --doci-ofv-surface: var(--ofv-surface);
+  --doci-ofv-surface-muted: var(--ofv-surface-muted);
+  --doci-ofv-text: var(--ofv-text);
+  --doci-ofv-text-muted: var(--ofv-text-muted);
+  --doci-ofv-border: var(--ofv-border);
+  --doci-ofv-accent: var(--ofv-accent);
+  --doci-ofv-toolbar-bg: var(--ofv-toolbar-bg);
+}
+
+.doci-preview-stage .ofv-root {
+  --ofv-bg: var(--doci-ofv-bg);
+  --ofv-surface: var(--doci-ofv-surface);
+  --ofv-surface-muted: var(--doci-ofv-surface-muted);
+  --ofv-text: var(--doci-ofv-text);
+  --ofv-text-muted: var(--doci-ofv-text-muted);
+  --ofv-border: var(--doci-ofv-border);
+  --ofv-accent: var(--doci-ofv-accent);
+  --ofv-toolbar-bg: var(--doci-ofv-toolbar-bg);
+  --ofv-button-hover: var(--ui-hover);
+  --ofv-highlight: var(--ui-highlight-bg);
+  --ofv-accent-soft: var(--ui-selected-bg);
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--ui-bg);
+  color: var(--ui-fg);
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+/* Bootstrap 组件改接皮肤变量（M5-T5，design §2.4.6）：本文件仍不写颜色字面量，
+   表单控件/按钮/弹窗底色随 4 套皮肤与 data-mode 同步变化。 */
+:root {
+  --bs-body-color: var(--ui-fg);
+  --bs-body-bg: var(--ui-bg);
+  --bs-emphasis-color: var(--ui-fg);
+  --bs-secondary-color: var(--ui-fg-muted);
+  --bs-tertiary-color: var(--ui-fg-subtle);
+  --bs-secondary-bg: var(--ui-bg-subtle);
+  --bs-tertiary-bg: var(--ui-bg-inset);
+  --bs-border-color: var(--ui-control-border);
+  --bs-border-color-translucent: var(--ui-line);
+  --bs-primary: var(--ui-accent);
+  --bs-link-color: var(--editor-link-fg);
+  --bs-link-hover-color: var(--ui-accent-hover);
+  --bs-code-color: var(--editor-code-fg);
+  --bs-highlight-color: var(--ui-fg);
+  --bs-highlight-bg: var(--editor-mark-bg);
+  --bs-focus-ring-color: var(--ui-selected-bg);
+}
+
+/* Bootstrap 的链接/代码/高亮按 --bs-*-rgb 分量着色，皮肤变量是整色无法拆分，
+   因此在真实渲染容器上用同源皮肤变量覆盖（M5-T5，预览 md 与正文内联元素）。 */
+.doci-preview-markdown a,
+.editor-host .ProseMirror a {
+  color: var(--editor-link-fg);
+}
+
+.doci-preview-markdown a:hover,
+.editor-host .ProseMirror a:hover {
+  color: var(--ui-accent-hover);
+}
+
+.doci-preview-markdown code,
+.editor-host .ProseMirror code {
+  color: var(--editor-code-fg);
+  background-color: var(--editor-code-bg);
+}
+
+.doci-preview-markdown mark,
+.editor-host .ProseMirror mark {
+  color: var(--ui-fg);
+  background-color: var(--editor-mark-bg);
+}
+
+.form-control {
+  color: var(--ui-fg);
+  background-color: var(--ui-control-bg);
+  border-color: var(--ui-control-border);
+}
+
+.form-control:focus {
+  color: var(--ui-fg);
+  background-color: var(--ui-control-bg);
+  border-color: var(--ui-line-focus);
+  box-shadow: 0 0 0 0.2rem var(--ui-selected-bg);
+}
+
+.form-control::placeholder {
+  color: var(--ui-fg-subtle);
+}
+
+.btn-primary {
+  --bs-btn-color: var(--ui-accent-fg);
+  --bs-btn-bg: var(--ui-accent);
+  --bs-btn-border-color: var(--ui-accent);
+  --bs-btn-hover-color: var(--ui-accent-fg);
+  --bs-btn-hover-bg: var(--ui-accent-hover);
+  --bs-btn-hover-border-color: var(--ui-accent-hover);
+  --bs-btn-active-color: var(--ui-accent-fg);
+  --bs-btn-active-bg: var(--ui-accent-hover);
+  --bs-btn-active-border-color: var(--ui-accent-hover);
+  --bs-btn-disabled-color: var(--ui-accent-fg);
+  --bs-btn-disabled-bg: var(--ui-accent);
+  --bs-btn-disabled-border-color: var(--ui-accent);
+}
+
+.btn-secondary {
+  --bs-btn-color: var(--ui-fg);
+  --bs-btn-bg: var(--ui-bg-inset);
+  --bs-btn-border-color: var(--ui-line-strong);
+  --bs-btn-hover-color: var(--ui-fg);
+  --bs-btn-hover-bg: var(--ui-hover);
+  --bs-btn-hover-border-color: var(--ui-line-strong);
+  --bs-btn-active-color: var(--ui-fg);
+  --bs-btn-active-bg: var(--ui-hover);
+  --bs-btn-active-border-color: var(--ui-line-strong);
+  --bs-btn-disabled-color: var(--ui-disabled-fg);
+  --bs-btn-disabled-bg: var(--ui-disabled-bg);
+  --bs-btn-disabled-border-color: var(--ui-line);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--ui-fg);
+  --bs-btn-border-color: var(--ui-control-border);
+  --bs-btn-hover-color: var(--ui-fg);
+  --bs-btn-hover-bg: var(--ui-hover);
+  --bs-btn-hover-border-color: var(--ui-line-focus);
+  --bs-btn-active-color: var(--ui-fg);
+  --bs-btn-active-bg: var(--ui-selected-bg);
+  --bs-btn-active-border-color: var(--ui-line-focus);
+  --bs-btn-disabled-color: var(--ui-disabled-fg);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: var(--ui-line);
+}
+
+.btn:focus-visible {
+  box-shadow: 0 0 0 0.2rem var(--ui-selected-bg);
+}
+
+/* 模态对话框（预览/快捷键/关于/确认/链接）统一取皮肤底色与文字。 */
+dialog {
+  background: var(--ui-bg-elevated);
+  color: var(--ui-fg);
+}
+
+dialog::backdrop {
+  background: var(--ui-overlay);
+}
+
+.boot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.boot h1 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: 0.02em;
+}
+
+.boot p {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.75;
+}

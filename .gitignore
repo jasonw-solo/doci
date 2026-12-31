@@ -1,0 +1,17 @@
+# 构建产物（仅根目录）
+/dist/
+/.build/
+/resource_windows_amd64.syso
+*.exe
+*.exe~
+*.syso
+
+# 运行时数据（exe 同目录 data\）
+/data/
+
+# 编辑器/工具残留
+/.codeartsdoer/
+__pycache__/
+*.tmp
+*.bak
+*~

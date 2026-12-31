@@ -1,0 +1,702 @@
+/* 皮肤变量（design §2.4.6）：页面与编辑器只引用变量，不写颜色字面量。
+   四套皮肤各 73 个变量（背景 8 / 文字 6 / 边框 5 / 控件 12 / 编辑器 12 /
+   预览 8 / 状态与滚动条 9 / 菜单与工具栏 13），深色媒体查询同步赋值，
+   缺任何一项都算该皮肤漏配。
+   锁定皮肤后 theme.js 会显式写 data-mode；不写时媒体查询按系统明暗兜底，
+   所以 JS 未运行的首帧也不会闪错底色。 */
+
+/* === win11-light：Windows 11 浅色 === */
+html[data-skin="win11-light"] {
+  color-scheme: light;
+
+  /* 背景（8） */
+  --ui-bg: #ffffff;
+  --ui-bg-subtle: #f6f7f9;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-inset: #f0f2f5;
+  --ui-overlay: rgb(0 0 0 / 32%);
+  --ui-warn-bg: #fff4ce;
+  --ui-shadow: rgb(0 0 0 / 18%);
+  --ui-highlight-bg: #fff7d6;
+
+  /* 文字（6） */
+  --ui-fg: #1f2328;
+  --ui-fg-muted: rgb(0 0 0 / 62%);
+  --ui-fg-subtle: rgb(0 0 0 / 46%);
+  --ui-warn-fg: #1f1f1f;
+  --ui-danger-fg: #b3261e;
+  --ui-danger-fg-soft: #ffb4ab;
+
+  /* 边框（5） */
+  --ui-line-soft: rgb(0 0 0 / 10%);
+  --ui-line: rgb(0 0 0 / 12%);
+  --ui-line-strong: #858585;
+  --ui-line-focus: #0f6cbd;
+  --ui-line-danger: #b3261e;
+
+  /* 控件（12） */
+  --ui-hover: rgb(0 0 0 / 6%);
+  --ui-chip: rgb(0 0 0 / 8%);
+  --ui-accent: #0f6cbd;
+  --ui-accent-fg: #ffffff;
+  --ui-accent-hover: #115ea3;
+  --ui-control-bg: #ffffff;
+  --ui-control-border: #858585;
+  --ui-disabled-bg: rgb(0 0 0 / 4%);
+  --ui-disabled-fg: rgb(0 0 0 / 36%);
+  --ui-selected-bg: rgb(15 108 189 / 12%);
+  --ui-danger-bg: rgb(179 38 30 / 8%);
+  --ui-danger-bg-strong: rgb(179 38 30 / 12%);
+
+  /* 编辑器（12） */
+  --editor-quote-line: rgb(0 0 0 / 15%);
+  --editor-quote-fg: rgb(0 0 0 / 70%);
+  --editor-block-bg: rgb(0 0 0 / 5%);
+  --editor-code-bg: #f3f4f6;
+  --editor-code-fg: #1f2328;
+  --editor-table-border: rgb(0 0 0 / 12%);
+  --editor-table-head-bg: #f6f7f9;
+  --editor-caret: #0f6cbd;
+  --editor-selection: rgb(15 108 189 / 22%);
+  --editor-link-fg: #0f6cbd;
+  --editor-mark-bg: #fff4ce;
+  --editor-hr-line: rgb(0 0 0 / 15%);
+
+  /* 预览（8）：--ofv-* 直接覆盖预览组件自带主题 */
+  --ofv-bg: #ffffff;
+  --ofv-surface: #ffffff;
+  --ofv-surface-muted: #f6f7f9;
+  --ofv-text: #1f2328;
+  --ofv-text-muted: rgb(0 0 0 / 62%);
+  --ofv-border: rgb(0 0 0 / 12%);
+  --ofv-accent: #0f6cbd;
+  --ofv-toolbar-bg: #f6f7f9;
+
+  /* 状态与滚动条（9） */
+  --ui-status-bg: #f6f7f9;
+  --ui-status-fg: rgb(0 0 0 / 62%);
+  --ui-status-warn-bg: #fff4ce;
+  --ui-status-danger-bg: rgb(179 38 30 / 12%);
+  --ui-scrollbar-track: transparent;
+  --ui-scrollbar-thumb: rgb(0 0 0 / 24%);
+  --ui-scrollbar-thumb-hover: rgb(0 0 0 / 40%);
+  --ui-toast-bg: #ffffff;
+  --ui-kbd-bg: rgb(0 0 0 / 6%);
+
+  /* 菜单与工具栏（13） */
+  --ui-menu-bg: #ffffff;
+  --ui-menu-fg: #1f2328;
+  --ui-menu-border: #858585;
+  --ui-menu-hover: rgb(0 0 0 / 6%);
+  --ui-menu-hover-fg: #1f2328;
+  --ui-menu-disabled-fg: rgb(0 0 0 / 44%);
+  --ui-menu-check: #0f6cbd;
+  --ui-menu-shadow: rgb(0 0 0 / 18%);
+  --ui-tool-bg: #f6f7f9;
+  --ui-tool-border: #858585;
+  --ui-tool-hover: rgb(0 0 0 / 6%);
+  --ui-tool-active: rgb(15 108 189 / 14%);
+  --ui-focus-ring: #0f6cbd;
+}
+
+/* 跟随系统深色：未显式写 data-mode="light" 时生效。 */
+@media (prefers-color-scheme: dark) {
+  html[data-skin="win11-light"]:not([data-mode="light"]) {
+    color-scheme: dark;
+    --ui-bg: #16181d;
+    --ui-bg-subtle: #1d2026;
+    --ui-bg-elevated: #23262d;
+    --ui-bg-inset: #101216;
+    --ui-overlay: rgb(0 0 0 / 55%);
+    --ui-warn-bg: #3a2f10;
+    --ui-shadow: rgb(0 0 0 / 55%);
+    --ui-highlight-bg: #3a3413;
+    --ui-fg: #e6e8eb;
+    --ui-fg-muted: rgb(255 255 255 / 66%);
+    --ui-fg-subtle: rgb(255 255 255 / 46%);
+    --ui-warn-fg: #f3e8c8;
+    --ui-danger-fg: #ffb4ab;
+    --ui-danger-fg-soft: #ffb4ab;
+    --ui-line-soft: rgb(255 255 255 / 10%);
+    --ui-line: rgb(255 255 255 / 12%);
+    --ui-line-strong: #757575;
+    --ui-line-focus: #62b0f5;
+    --ui-line-danger: #ffb4ab;
+    --ui-hover: rgb(255 255 255 / 8%);
+    --ui-chip: rgb(255 255 255 / 12%);
+    --ui-accent: #62b0f5;
+    --ui-accent-fg: #0b1220;
+    --ui-accent-hover: #8ac6ff;
+    --ui-control-bg: #1d2026;
+    --ui-control-border: #757575;
+    --ui-disabled-bg: rgb(255 255 255 / 5%);
+    --ui-disabled-fg: rgb(255 255 255 / 38%);
+    --ui-selected-bg: rgb(98 176 245 / 18%);
+    --ui-danger-bg: rgb(255 180 171 / 12%);
+    --ui-danger-bg-strong: rgb(255 180 171 / 18%);
+    --editor-quote-line: rgb(255 255 255 / 20%);
+    --editor-quote-fg: rgb(255 255 255 / 72%);
+    --editor-block-bg: rgb(255 255 255 / 8%);
+    --editor-code-bg: #101216;
+    --editor-code-fg: #e6e8eb;
+    --editor-table-border: rgb(255 255 255 / 16%);
+    --editor-table-head-bg: #1d2026;
+    --editor-caret: #62b0f5;
+    --editor-selection: rgb(98 176 245 / 30%);
+    --editor-link-fg: #8ac6ff;
+    --editor-mark-bg: #3a3413;
+    --editor-hr-line: rgb(255 255 255 / 20%);
+    --ofv-bg: #16181d;
+    --ofv-surface: #1d2026;
+    --ofv-surface-muted: #23262d;
+    --ofv-text: #e6e8eb;
+    --ofv-text-muted: rgb(255 255 255 / 66%);
+    --ofv-border: rgb(255 255 255 / 14%);
+    --ofv-accent: #62b0f5;
+    --ofv-toolbar-bg: #1d2026;
+    --ui-status-bg: #1d2026;
+    --ui-status-fg: rgb(255 255 255 / 66%);
+    --ui-status-warn-bg: #3a2f10;
+    --ui-status-danger-bg: rgb(255 180 171 / 18%);
+    --ui-scrollbar-track: transparent;
+    --ui-scrollbar-thumb: rgb(255 255 255 / 26%);
+    --ui-scrollbar-thumb-hover: rgb(255 255 255 / 44%);
+    --ui-toast-bg: #23262d;
+    --ui-kbd-bg: rgb(255 255 255 / 12%);
+    --ui-menu-bg: #1d2026;
+    --ui-menu-fg: #e6e8eb;
+    --ui-menu-border: #757575;
+    --ui-menu-hover: rgb(255 255 255 / 8%);
+    --ui-menu-hover-fg: #ffffff;
+    --ui-menu-disabled-fg: rgb(255 255 255 / 40%);
+    --ui-menu-check: #62b0f5;
+    --ui-menu-shadow: rgb(0 0 0 / 55%);
+    --ui-tool-bg: #1d2026;
+    --ui-tool-border: #757575;
+    --ui-tool-hover: rgb(255 255 255 / 8%);
+    --ui-tool-active: rgb(98 176 245 / 22%);
+    --ui-focus-ring: #62b0f5;
+  }
+}
+
+/* === win11-dark：Windows 11 深色 === */
+html[data-skin="win11-dark"] {
+  color-scheme: dark;
+
+  /* 背景（8） */
+  --ui-bg: #16181d;
+  --ui-bg-subtle: #1d2026;
+  --ui-bg-elevated: #23262d;
+  --ui-bg-inset: #101216;
+  --ui-overlay: rgb(0 0 0 / 55%);
+  --ui-warn-bg: #3a2f10;
+  --ui-shadow: rgb(0 0 0 / 55%);
+  --ui-highlight-bg: #3a3413;
+
+  /* 文字（6） */
+  --ui-fg: #e6e8eb;
+  --ui-fg-muted: rgb(255 255 255 / 66%);
+  --ui-fg-subtle: rgb(255 255 255 / 46%);
+  --ui-warn-fg: #f3e8c8;
+  --ui-danger-fg: #ffb4ab;
+  --ui-danger-fg-soft: #ffb4ab;
+
+  /* 边框（5） */
+  --ui-line-soft: rgb(255 255 255 / 10%);
+  --ui-line: rgb(255 255 255 / 12%);
+  --ui-line-strong: #757575;
+  --ui-line-focus: #62b0f5;
+  --ui-line-danger: #ffb4ab;
+
+  /* 控件（12） */
+  --ui-hover: rgb(255 255 255 / 8%);
+  --ui-chip: rgb(255 255 255 / 12%);
+  --ui-accent: #62b0f5;
+  --ui-accent-fg: #0b1220;
+  --ui-accent-hover: #8ac6ff;
+  --ui-control-bg: #1d2026;
+  --ui-control-border: #757575;
+  --ui-disabled-bg: rgb(255 255 255 / 5%);
+  --ui-disabled-fg: rgb(255 255 255 / 38%);
+  --ui-selected-bg: rgb(98 176 245 / 18%);
+  --ui-danger-bg: rgb(255 180 171 / 12%);
+  --ui-danger-bg-strong: rgb(255 180 171 / 18%);
+
+  /* 编辑器（12） */
+  --editor-quote-line: rgb(255 255 255 / 20%);
+  --editor-quote-fg: rgb(255 255 255 / 72%);
+  --editor-block-bg: rgb(255 255 255 / 8%);
+  --editor-code-bg: #101216;
+  --editor-code-fg: #e6e8eb;
+  --editor-table-border: rgb(255 255 255 / 16%);
+  --editor-table-head-bg: #1d2026;
+  --editor-caret: #62b0f5;
+  --editor-selection: rgb(98 176 245 / 30%);
+  --editor-link-fg: #8ac6ff;
+  --editor-mark-bg: #3a3413;
+  --editor-hr-line: rgb(255 255 255 / 20%);
+
+  /* 预览（8）：--ofv-* 直接覆盖预览组件自带主题 */
+  --ofv-bg: #16181d;
+  --ofv-surface: #1d2026;
+  --ofv-surface-muted: #23262d;
+  --ofv-text: #e6e8eb;
+  --ofv-text-muted: rgb(255 255 255 / 66%);
+  --ofv-border: rgb(255 255 255 / 14%);
+  --ofv-accent: #62b0f5;
+  --ofv-toolbar-bg: #1d2026;
+
+  /* 状态与滚动条（9） */
+  --ui-status-bg: #1d2026;
+  --ui-status-fg: rgb(255 255 255 / 66%);
+  --ui-status-warn-bg: #3a2f10;
+  --ui-status-danger-bg: rgb(255 180 171 / 18%);
+  --ui-scrollbar-track: transparent;
+  --ui-scrollbar-thumb: rgb(255 255 255 / 26%);
+  --ui-scrollbar-thumb-hover: rgb(255 255 255 / 44%);
+  --ui-toast-bg: #23262d;
+  --ui-kbd-bg: rgb(255 255 255 / 12%);
+
+  /* 菜单与工具栏（13） */
+  --ui-menu-bg: #1d2026;
+  --ui-menu-fg: #e6e8eb;
+  --ui-menu-border: #757575;
+  --ui-menu-hover: rgb(255 255 255 / 8%);
+  --ui-menu-hover-fg: #ffffff;
+  --ui-menu-disabled-fg: rgb(255 255 255 / 40%);
+  --ui-menu-check: #62b0f5;
+  --ui-menu-shadow: rgb(0 0 0 / 55%);
+  --ui-tool-bg: #1d2026;
+  --ui-tool-border: #757575;
+  --ui-tool-hover: rgb(255 255 255 / 8%);
+  --ui-tool-active: rgb(98 176 245 / 22%);
+  --ui-focus-ring: #62b0f5;
+}
+
+/* 跟随系统深色：未显式写 data-mode="light" 时生效。 */
+@media (prefers-color-scheme: dark) {
+  html[data-skin="win11-dark"]:not([data-mode="light"]) {
+    color-scheme: dark;
+    --ui-bg: #16181d;
+    --ui-bg-subtle: #1d2026;
+    --ui-bg-elevated: #23262d;
+    --ui-bg-inset: #101216;
+    --ui-overlay: rgb(0 0 0 / 55%);
+    --ui-warn-bg: #3a2f10;
+    --ui-shadow: rgb(0 0 0 / 55%);
+    --ui-highlight-bg: #3a3413;
+    --ui-fg: #e6e8eb;
+    --ui-fg-muted: rgb(255 255 255 / 66%);
+    --ui-fg-subtle: rgb(255 255 255 / 46%);
+    --ui-warn-fg: #f3e8c8;
+    --ui-danger-fg: #ffb4ab;
+    --ui-danger-fg-soft: #ffb4ab;
+    --ui-line-soft: rgb(255 255 255 / 10%);
+    --ui-line: rgb(255 255 255 / 12%);
+    --ui-line-strong: #757575;
+    --ui-line-focus: #62b0f5;
+    --ui-line-danger: #ffb4ab;
+    --ui-hover: rgb(255 255 255 / 8%);
+    --ui-chip: rgb(255 255 255 / 12%);
+    --ui-accent: #62b0f5;
+    --ui-accent-fg: #0b1220;
+    --ui-accent-hover: #8ac6ff;
+    --ui-control-bg: #1d2026;
+    --ui-control-border: #757575;
+    --ui-disabled-bg: rgb(255 255 255 / 5%);
+    --ui-disabled-fg: rgb(255 255 255 / 38%);
+    --ui-selected-bg: rgb(98 176 245 / 18%);
+    --ui-danger-bg: rgb(255 180 171 / 12%);
+    --ui-danger-bg-strong: rgb(255 180 171 / 18%);
+    --editor-quote-line: rgb(255 255 255 / 20%);
+    --editor-quote-fg: rgb(255 255 255 / 72%);
+    --editor-block-bg: rgb(255 255 255 / 8%);
+    --editor-code-bg: #101216;
+    --editor-code-fg: #e6e8eb;
+    --editor-table-border: rgb(255 255 255 / 16%);
+    --editor-table-head-bg: #1d2026;
+    --editor-caret: #62b0f5;
+    --editor-selection: rgb(98 176 245 / 30%);
+    --editor-link-fg: #8ac6ff;
+    --editor-mark-bg: #3a3413;
+    --editor-hr-line: rgb(255 255 255 / 20%);
+    --ofv-bg: #16181d;
+    --ofv-surface: #1d2026;
+    --ofv-surface-muted: #23262d;
+    --ofv-text: #e6e8eb;
+    --ofv-text-muted: rgb(255 255 255 / 66%);
+    --ofv-border: rgb(255 255 255 / 14%);
+    --ofv-accent: #62b0f5;
+    --ofv-toolbar-bg: #1d2026;
+    --ui-status-bg: #1d2026;
+    --ui-status-fg: rgb(255 255 255 / 66%);
+    --ui-status-warn-bg: #3a2f10;
+    --ui-status-danger-bg: rgb(255 180 171 / 18%);
+    --ui-scrollbar-track: transparent;
+    --ui-scrollbar-thumb: rgb(255 255 255 / 26%);
+    --ui-scrollbar-thumb-hover: rgb(255 255 255 / 44%);
+    --ui-toast-bg: #23262d;
+    --ui-kbd-bg: rgb(255 255 255 / 12%);
+    --ui-menu-bg: #1d2026;
+    --ui-menu-fg: #e6e8eb;
+    --ui-menu-border: #757575;
+    --ui-menu-hover: rgb(255 255 255 / 8%);
+    --ui-menu-hover-fg: #ffffff;
+    --ui-menu-disabled-fg: rgb(255 255 255 / 40%);
+    --ui-menu-check: #62b0f5;
+    --ui-menu-shadow: rgb(0 0 0 / 55%);
+    --ui-tool-bg: #1d2026;
+    --ui-tool-border: #757575;
+    --ui-tool-hover: rgb(255 255 255 / 8%);
+    --ui-tool-active: rgb(98 176 245 / 22%);
+    --ui-focus-ring: #62b0f5;
+  }
+}
+
+/* === fluent2：Fluent 2（亮色，深色跟随系统） === */
+html[data-skin="fluent2"] {
+  color-scheme: light;
+
+  /* 背景（8） */
+  --ui-bg: #fafafa;
+  --ui-bg-subtle: #f3f3f3;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-inset: #ebebeb;
+  --ui-overlay: rgb(0 0 0 / 36%);
+  --ui-warn-bg: #fff4ce;
+  --ui-shadow: rgb(0 0 0 / 20%);
+  --ui-highlight-bg: #fff3b8;
+
+  /* 文字（6） */
+  --ui-fg: #1a1a1a;
+  --ui-fg-muted: rgb(0 0 0 / 58%);
+  --ui-fg-subtle: rgb(0 0 0 / 44%);
+  --ui-warn-fg: #1a1a1a;
+  --ui-danger-fg: #c50f1f;
+  --ui-danger-fg-soft: #ffb4ab;
+
+  /* 边框（5） */
+  --ui-line-soft: rgb(0 0 0 / 8%);
+  --ui-line: rgb(0 0 0 / 12%);
+  --ui-line-strong: #858585;
+  --ui-line-focus: #0f6cbd;
+  --ui-line-danger: #c50f1f;
+
+  /* 控件（12） */
+  --ui-hover: rgb(0 0 0 / 5%);
+  --ui-chip: rgb(0 0 0 / 7%);
+  --ui-accent: #0f6cbd;
+  --ui-accent-fg: #ffffff;
+  --ui-accent-hover: #115ea3;
+  --ui-control-bg: #ffffff;
+  --ui-control-border: #858585;
+  --ui-disabled-bg: rgb(0 0 0 / 4%);
+  --ui-disabled-fg: rgb(0 0 0 / 36%);
+  --ui-selected-bg: rgb(15 108 189 / 10%);
+  --ui-danger-bg: rgb(197 15 31 / 8%);
+  --ui-danger-bg-strong: rgb(197 15 31 / 12%);
+
+  /* 编辑器（12） */
+  --editor-quote-line: rgb(0 0 0 / 14%);
+  --editor-quote-fg: rgb(0 0 0 / 66%);
+  --editor-block-bg: rgb(0 0 0 / 4%);
+  --editor-code-bg: #f0f0f0;
+  --editor-code-fg: #1a1a1a;
+  --editor-table-border: rgb(0 0 0 / 12%);
+  --editor-table-head-bg: #f3f3f3;
+  --editor-caret: #0f6cbd;
+  --editor-selection: rgb(15 108 189 / 20%);
+  --editor-link-fg: #0f6cbd;
+  --editor-mark-bg: #fff3b8;
+  --editor-hr-line: rgb(0 0 0 / 16%);
+
+  /* 预览（8）：--ofv-* 直接覆盖预览组件自带主题 */
+  --ofv-bg: #ffffff;
+  --ofv-surface: #ffffff;
+  --ofv-surface-muted: #f3f3f3;
+  --ofv-text: #1a1a1a;
+  --ofv-text-muted: rgb(0 0 0 / 58%);
+  --ofv-border: rgb(0 0 0 / 12%);
+  --ofv-accent: #0f6cbd;
+  --ofv-toolbar-bg: #f3f3f3;
+
+  /* 状态与滚动条（9） */
+  --ui-status-bg: #f3f3f3;
+  --ui-status-fg: rgb(0 0 0 / 58%);
+  --ui-status-warn-bg: #fff4ce;
+  --ui-status-danger-bg: rgb(197 15 31 / 12%);
+  --ui-scrollbar-track: transparent;
+  --ui-scrollbar-thumb: rgb(0 0 0 / 22%);
+  --ui-scrollbar-thumb-hover: rgb(0 0 0 / 38%);
+  --ui-toast-bg: #ffffff;
+  --ui-kbd-bg: rgb(0 0 0 / 6%);
+
+  /* 菜单与工具栏（13） */
+  --ui-menu-bg: #ffffff;
+  --ui-menu-fg: #1a1a1a;
+  --ui-menu-border: #858585;
+  --ui-menu-hover: rgb(0 0 0 / 5%);
+  --ui-menu-hover-fg: #1a1a1a;
+  --ui-menu-disabled-fg: rgb(0 0 0 / 44%);
+  --ui-menu-check: #0f6cbd;
+  --ui-menu-shadow: rgb(0 0 0 / 20%);
+  --ui-tool-bg: #f3f3f3;
+  --ui-tool-border: #858585;
+  --ui-tool-hover: rgb(0 0 0 / 5%);
+  --ui-tool-active: rgb(15 108 189 / 12%);
+  --ui-focus-ring: #0f6cbd;
+}
+
+/* 跟随系统深色：未显式写 data-mode="light" 时生效。 */
+@media (prefers-color-scheme: dark) {
+  html[data-skin="fluent2"]:not([data-mode="light"]) {
+    color-scheme: dark;
+    --ui-bg: #1b1b1b;
+    --ui-bg-subtle: #242424;
+    --ui-bg-elevated: #2b2b2b;
+    --ui-bg-inset: #141414;
+    --ui-overlay: rgb(0 0 0 / 52%);
+    --ui-warn-bg: #3d3210;
+    --ui-shadow: rgb(0 0 0 / 52%);
+    --ui-highlight-bg: #3d3410;
+    --ui-fg: #f5f5f5;
+    --ui-fg-muted: rgb(255 255 255 / 64%);
+    --ui-fg-subtle: rgb(255 255 255 / 44%);
+    --ui-warn-fg: #f5e9c4;
+    --ui-danger-fg: #ff99a4;
+    --ui-danger-fg-soft: #ff99a4;
+    --ui-line-soft: rgb(255 255 255 / 8%);
+    --ui-line: rgb(255 255 255 / 12%);
+    --ui-line-strong: #757575;
+    --ui-line-focus: #479ef5;
+    --ui-line-danger: #ff99a4;
+    --ui-hover: rgb(255 255 255 / 7%);
+    --ui-chip: rgb(255 255 255 / 11%);
+    --ui-accent: #479ef5;
+    --ui-accent-fg: #0a1220;
+    --ui-accent-hover: #77b7f7;
+    --ui-control-bg: #242424;
+    --ui-control-border: #757575;
+    --ui-disabled-bg: rgb(255 255 255 / 5%);
+    --ui-disabled-fg: rgb(255 255 255 / 38%);
+    --ui-selected-bg: rgb(71 158 245 / 16%);
+    --ui-danger-bg: rgb(255 153 164 / 12%);
+    --ui-danger-bg-strong: rgb(255 153 164 / 18%);
+    --editor-quote-line: rgb(255 255 255 / 18%);
+    --editor-quote-fg: rgb(255 255 255 / 70%);
+    --editor-block-bg: rgb(255 255 255 / 7%);
+    --editor-code-bg: #141414;
+    --editor-code-fg: #f5f5f5;
+    --editor-table-border: rgb(255 255 255 / 14%);
+    --editor-table-head-bg: #242424;
+    --editor-caret: #479ef5;
+    --editor-selection: rgb(71 158 245 / 28%);
+    --editor-link-fg: #77b7f7;
+    --editor-mark-bg: #3d3410;
+    --editor-hr-line: rgb(255 255 255 / 18%);
+    --ofv-bg: #1b1b1b;
+    --ofv-surface: #242424;
+    --ofv-surface-muted: #2b2b2b;
+    --ofv-text: #f5f5f5;
+    --ofv-text-muted: rgb(255 255 255 / 64%);
+    --ofv-border: rgb(255 255 255 / 14%);
+    --ofv-accent: #479ef5;
+    --ofv-toolbar-bg: #242424;
+    --ui-status-bg: #242424;
+    --ui-status-fg: rgb(255 255 255 / 64%);
+    --ui-status-warn-bg: #3d3210;
+    --ui-status-danger-bg: rgb(255 153 164 / 18%);
+    --ui-scrollbar-track: transparent;
+    --ui-scrollbar-thumb: rgb(255 255 255 / 24%);
+    --ui-scrollbar-thumb-hover: rgb(255 255 255 / 40%);
+    --ui-toast-bg: #2b2b2b;
+    --ui-kbd-bg: rgb(255 255 255 / 11%);
+    --ui-menu-bg: #242424;
+    --ui-menu-fg: #f5f5f5;
+    --ui-menu-border: #757575;
+    --ui-menu-hover: rgb(255 255 255 / 8%);
+    --ui-menu-hover-fg: #ffffff;
+    --ui-menu-disabled-fg: rgb(255 255 255 / 40%);
+    --ui-menu-check: #479ef5;
+    --ui-menu-shadow: rgb(0 0 0 / 52%);
+    --ui-tool-bg: #242424;
+    --ui-tool-border: #757575;
+    --ui-tool-hover: rgb(255 255 255 / 8%);
+    --ui-tool-active: rgb(71 158 245 / 20%);
+    --ui-focus-ring: #479ef5;
+  }
+}
+
+/* === carbon：IBM Carbon 深色 === */
+html[data-skin="carbon"] {
+  color-scheme: dark;
+
+  /* 背景（8） */
+  --ui-bg: #161616;
+  --ui-bg-subtle: #1f1f1f;
+  --ui-bg-elevated: #262626;
+  --ui-bg-inset: #0f0f0f;
+  --ui-overlay: rgb(0 0 0 / 60%);
+  --ui-warn-bg: #3a2f00;
+  --ui-shadow: rgb(0 0 0 / 60%);
+  --ui-highlight-bg: #3a2f00;
+
+  /* 文字（6） */
+  --ui-fg: #f4f4f4;
+  --ui-fg-muted: rgb(244 244 244 / 66%);
+  --ui-fg-subtle: rgb(244 244 244 / 44%);
+  --ui-warn-fg: #f4e7b8;
+  --ui-danger-fg: #ff8389;
+  --ui-danger-fg-soft: #ff8389;
+
+  /* 边框（5） */
+  --ui-line-soft: rgb(255 255 255 / 10%);
+  --ui-line: rgb(255 255 255 / 14%);
+  --ui-line-strong: #757575;
+  --ui-line-focus: #78a9ff;
+  --ui-line-danger: #ff8389;
+
+  /* 控件（12） */
+  --ui-hover: rgb(255 255 255 / 8%);
+  --ui-chip: rgb(255 255 255 / 12%);
+  --ui-accent: #78a9ff;
+  --ui-accent-fg: #0b1020;
+  --ui-accent-hover: #a6c8ff;
+  --ui-control-bg: #262626;
+  --ui-control-border: #757575;
+  --ui-disabled-bg: rgb(255 255 255 / 4%);
+  --ui-disabled-fg: rgb(255 255 255 / 36%);
+  --ui-selected-bg: rgb(120 169 255 / 18%);
+  --ui-danger-bg: rgb(255 131 137 / 12%);
+  --ui-danger-bg-strong: rgb(255 131 137 / 20%);
+
+  /* 编辑器（12） */
+  --editor-quote-line: rgb(255 255 255 / 22%);
+  --editor-quote-fg: rgb(255 255 255 / 72%);
+  --editor-block-bg: rgb(255 255 255 / 7%);
+  --editor-code-bg: #0f0f0f;
+  --editor-code-fg: #f4f4f4;
+  --editor-table-border: rgb(255 255 255 / 16%);
+  --editor-table-head-bg: #1f1f1f;
+  --editor-caret: #78a9ff;
+  --editor-selection: rgb(120 169 255 / 26%);
+  --editor-link-fg: #78a9ff;
+  --editor-mark-bg: #3a2f00;
+  --editor-hr-line: rgb(255 255 255 / 22%);
+
+  /* 预览（8）：--ofv-* 直接覆盖预览组件自带主题 */
+  --ofv-bg: #161616;
+  --ofv-surface: #1f1f1f;
+  --ofv-surface-muted: #262626;
+  --ofv-text: #f4f4f4;
+  --ofv-text-muted: rgb(244 244 244 / 66%);
+  --ofv-border: rgb(255 255 255 / 16%);
+  --ofv-accent: #78a9ff;
+  --ofv-toolbar-bg: #1f1f1f;
+
+  /* 状态与滚动条（9） */
+  --ui-status-bg: #1f1f1f;
+  --ui-status-fg: rgb(244 244 244 / 66%);
+  --ui-status-warn-bg: #3a2f00;
+  --ui-status-danger-bg: rgb(255 131 137 / 18%);
+  --ui-scrollbar-track: transparent;
+  --ui-scrollbar-thumb: rgb(255 255 255 / 24%);
+  --ui-scrollbar-thumb-hover: rgb(255 255 255 / 42%);
+  --ui-toast-bg: #262626;
+  --ui-kbd-bg: rgb(255 255 255 / 12%);
+
+  /* 菜单与工具栏（13） */
+  --ui-menu-bg: #1f1f1f;
+  --ui-menu-fg: #f4f4f4;
+  --ui-menu-border: #757575;
+  --ui-menu-hover: rgb(255 255 255 / 8%);
+  --ui-menu-hover-fg: #ffffff;
+  --ui-menu-disabled-fg: rgb(255 255 255 / 38%);
+  --ui-menu-check: #78a9ff;
+  --ui-menu-shadow: rgb(0 0 0 / 60%);
+  --ui-tool-bg: #1f1f1f;
+  --ui-tool-border: #757575;
+  --ui-tool-hover: rgb(255 255 255 / 8%);
+  --ui-tool-active: rgb(120 169 255 / 22%);
+  --ui-focus-ring: #78a9ff;
+}
+
+/* 跟随系统深色：未显式写 data-mode="light" 时生效。 */
+@media (prefers-color-scheme: dark) {
+  html[data-skin="carbon"]:not([data-mode="light"]) {
+    color-scheme: dark;
+    --ui-bg: #161616;
+    --ui-bg-subtle: #1f1f1f;
+    --ui-bg-elevated: #262626;
+    --ui-bg-inset: #0f0f0f;
+    --ui-overlay: rgb(0 0 0 / 60%);
+    --ui-warn-bg: #3a2f00;
+    --ui-shadow: rgb(0 0 0 / 60%);
+    --ui-highlight-bg: #3a2f00;
+    --ui-fg: #f4f4f4;
+    --ui-fg-muted: rgb(244 244 244 / 66%);
+    --ui-fg-subtle: rgb(244 244 244 / 44%);
+    --ui-warn-fg: #f4e7b8;
+    --ui-danger-fg: #ff8389;
+    --ui-danger-fg-soft: #ff8389;
+    --ui-line-soft: rgb(255 255 255 / 10%);
+    --ui-line: rgb(255 255 255 / 14%);
+    --ui-line-strong: #757575;
+    --ui-line-focus: #78a9ff;
+    --ui-line-danger: #ff8389;
+    --ui-hover: rgb(255 255 255 / 8%);
+    --ui-chip: rgb(255 255 255 / 12%);
+    --ui-accent: #78a9ff;
+    --ui-accent-fg: #0b1020;
+    --ui-accent-hover: #a6c8ff;
+    --ui-control-bg: #262626;
+    --ui-control-border: #757575;
+    --ui-disabled-bg: rgb(255 255 255 / 4%);
+    --ui-disabled-fg: rgb(255 255 255 / 36%);
+    --ui-selected-bg: rgb(120 169 255 / 18%);
+    --ui-danger-bg: rgb(255 131 137 / 12%);
+    --ui-danger-bg-strong: rgb(255 131 137 / 20%);
+    --editor-quote-line: rgb(255 255 255 / 22%);
+    --editor-quote-fg: rgb(255 255 255 / 72%);
+    --editor-block-bg: rgb(255 255 255 / 7%);
+    --editor-code-bg: #0f0f0f;
+    --editor-code-fg: #f4f4f4;
+    --editor-table-border: rgb(255 255 255 / 16%);
+    --editor-table-head-bg: #1f1f1f;
+    --editor-caret: #78a9ff;
+    --editor-selection: rgb(120 169 255 / 26%);
+    --editor-link-fg: #78a9ff;
+    --editor-mark-bg: #3a2f00;
+    --editor-hr-line: rgb(255 255 255 / 22%);
+    --ofv-bg: #161616;
+    --ofv-surface: #1f1f1f;
+    --ofv-surface-muted: #262626;
+    --ofv-text: #f4f4f4;
+    --ofv-text-muted: rgb(244 244 244 / 66%);
+    --ofv-border: rgb(255 255 255 / 16%);
+    --ofv-accent: #78a9ff;
+    --ofv-toolbar-bg: #1f1f1f;
+    --ui-status-bg: #1f1f1f;
+    --ui-status-fg: rgb(244 244 244 / 66%);
+    --ui-status-warn-bg: #3a2f00;
+    --ui-status-danger-bg: rgb(255 131 137 / 18%);
+    --ui-scrollbar-track: transparent;
+    --ui-scrollbar-thumb: rgb(255 255 255 / 24%);
+    --ui-scrollbar-thumb-hover: rgb(255 255 255 / 42%);
+    --ui-toast-bg: #262626;
+    --ui-kbd-bg: rgb(255 255 255 / 12%);
+    --ui-menu-bg: #1f1f1f;
+    --ui-menu-fg: #f4f4f4;
+    --ui-menu-border: #757575;
+    --ui-menu-hover: rgb(255 255 255 / 8%);
+    --ui-menu-hover-fg: #ffffff;
+    --ui-menu-disabled-fg: rgb(255 255 255 / 38%);
+    --ui-menu-check: #78a9ff;
+    --ui-menu-shadow: rgb(0 0 0 / 60%);
+    --ui-tool-bg: #1f1f1f;
+    --ui-tool-border: #757575;
+    --ui-tool-hover: rgb(255 255 255 / 8%);
+    --ui-tool-active: rgb(120 169 255 / 22%);
+    --ui-focus-ring: #78a9ff;
+  }
+}
