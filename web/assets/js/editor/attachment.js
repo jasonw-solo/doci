@@ -1,13 +1,54 @@
 // 附件（M2-T4，design §2.4.4）：`dociAttachment` atom 节点。
 // 图片类序列化为 ![name](attachment:<id>)，其余为 [name](attachment:<id>)；
 // 字节经 DocService.ReadChunk 分片取回，首帧 256KB，>20MB 的图片退化为卡片。
+// 图片尺寸与对齐写在标准 Markdown 标题位：![name](attachment:<id> "w=50% align=center")，
+// 不写标题时与旧格式逐字一致（作者反馈：图片可调整大小与对齐方式）。
 import { Node } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
 import { api } from "/assets/js/ipc.js";
 
 const FIRST_FRAME = 256 * 1024; // 首帧上限（design §2.4.4）
 const NEXT_FRAME = 1024 * 1024; // 续取分片，保持单次 in-flight 数据量小
 const INLINE_LIMIT = 20 * 1024 * 1024; // 超过则只出卡片
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp"]);
+// 图片宽度取值：25% / 50% / 75% / 100% 这类百分比（空串表示原始大小）。
+const WIDTH_RE = /^(?:[1-9]\d?)%$|^100%$/;
+// 图片对齐取值：left / center / right（空串表示默认随文排版）。
+const ALIGNS = new Set(["left", "center", "right"]);
+
+/**
+ * 标题位解析：`w=50% align=center` → `{width, align}`，非法值按空串丢弃。
+ * @param {string} title Markdown 图片标题
+ * @returns {{width: string, align: string}}
+ */
+export function parseImageLayout(title) {
+  const out = { width: "", align: "" };
+  for (const part of String(title ?? "").trim().split(/\s+/)) {
+    const [key, value] = part.split("=");
+    if (key === "w" && WIDTH_RE.test(value ?? "")) {
+      out.width = value;
+    } else if (key === "align" && ALIGNS.has(value)) {
+      out.align = value;
+    }
+  }
+  return out;
+}
+
+/**
+ * 图片布局写回 Markdown 标题位；两者都为空时返回空串（旧文档原样往返）。
+ * @param {{width?: string, align?: string}} attrs 节点属性
+ * @returns {string}
+ */
+function layoutTitle(attrs) {
+  const parts = [];
+  if (WIDTH_RE.test(attrs.width ?? "")) {
+    parts.push(`w=${attrs.width}`);
+  }
+  if (ALIGNS.has(attrs.align ?? "")) {
+    parts.push(`align=${attrs.align}`);
+  }
+  return parts.join(" ");
+}
 
 // 附件清单由 shell.js 在每次新建/打开后写入，NodeView 只查表不猜。
 const store = new Map();
@@ -166,13 +207,26 @@ function paintCard(dom, item, id) {
  * @param {HTMLElement} dom 节点容器
  * @param {string} id 附件 id
  * @param {{name: string, mime: string}} item 清单条目
+ * @param {{width: string, align: string}} layout 图片尺寸与对齐
  * @returns {() => void} 清理函数，revoke 对象 URL 并停止续取
  */
-function paintImage(dom, id, item) {
+function paintImage(dom, id, item, layout) {
   const img = document.createElement("img");
   img.className = "doci-attachment-image";
   img.alt = item?.name || id;
   img.draggable = false;
+  if (layout.align) {
+    // 对齐时容器铺满一行，图片按百分比或原始宽度内联排布。
+    dom.classList.add(`doci-attachment-align-${layout.align}`);
+  }
+  if (layout.width) {
+    if (layout.align) {
+      img.style.width = layout.width;
+    } else {
+      dom.style.width = layout.width;
+      img.style.width = "100%";
+    }
+  }
   dom.append(img);
 
   const parts = [];
@@ -224,39 +278,59 @@ function paintImage(dom, id, item) {
 function paint(dom, attrs) {
   dom.textContent = "";
   dom.className = "doci-attachment";
+  // 重画时清掉上一次的宽度与对齐类，避免取消布局后残留旧样式。
+  dom.style.width = "";
   dom.setAttribute("data-attachment-id", attrs.id);
   const item = store.get(attrs.id);
   if (!item) {
     dom.classList.add("doci-attachment-file", "doci-attachment-invalid");
     paintCard(dom, null, attrs.id);
     appendBadge(dom, loaded ? "引用失效" : "附件未加载", "doci-attachment-badge-error");
-    return { cleanup: null, usable: false };
+    return { cleanup: null, usable: false, inline: false };
   }
   if (item.status === "damaged") {
     dom.classList.add("doci-attachment-file", "doci-attachment-broken");
     paintCard(dom, item, attrs.id);
     appendBadge(dom, "内容损坏", "doci-attachment-badge-error");
-    return { cleanup: null, usable: false };
+    return { cleanup: null, usable: false, inline: false };
   }
   if (attrs.image && item.size <= INLINE_LIMIT) {
     dom.classList.add("doci-attachment-image-wrap");
-    return { cleanup: paintImage(dom, attrs.id, item), usable: true };
+    const layout = { width: attrs.width ?? "", align: attrs.align ?? "" };
+    return { cleanup: paintImage(dom, attrs.id, item, layout), usable: true, inline: true };
   }
   dom.classList.add("doci-attachment-file");
   paintCard(dom, item, attrs.id);
   if (attrs.image) {
     appendBadge(dom, "图片过大，未内嵌");
   }
-  return { cleanup: null, usable: true };
+  return { cleanup: null, usable: true, inline: false };
 }
 
-function nodeViewConfig({ node }) {
+function nodeViewConfig({ node, getPos, editor }) {
   const dom = document.createElement("span");
   dom.setAttribute("contenteditable", "false");
   let cleanup = null;
   let usable = false;
+  // 是否真的内嵌成了图片：是则单击选中节点出布局工具条，否则按卡片打开预览。
+  let inline = false;
+
+  const selectNode = () => {
+    const pos = typeof getPos === "function" ? getPos() : -1;
+    if (!editor || !Number.isInteger(pos) || pos < 0) {
+      return;
+    }
+    const { state, view } = editor;
+    const selection = NodeSelection.create(state.doc, pos);
+    view.dispatch(state.tr.setSelection(selection));
+  };
 
   const onClick = () => {
+    if (inline) {
+      // 图片附件：单击选中节点（选中后由图片工具条调整大小与对齐）。
+      selectNode();
+      return;
+    }
     if (!usable || !opener) {
       return;
     }
@@ -283,6 +357,7 @@ function nodeViewConfig({ node }) {
       const out = paint(dom, attrs);
       cleanup = out.cleanup;
       usable = out.usable;
+      inline = out.inline;
     }, 0);
   };
   render(node.attrs);
@@ -296,7 +371,9 @@ function nodeViewConfig({ node }) {
       const changed =
         next.attrs.id !== node.attrs.id ||
         next.attrs.name !== node.attrs.name ||
-        next.attrs.image !== node.attrs.image;
+        next.attrs.image !== node.attrs.image ||
+        next.attrs.width !== node.attrs.width ||
+        next.attrs.align !== node.attrs.align;
       node = next;
       if (changed) {
         render(node.attrs);
@@ -361,6 +438,9 @@ export const DociAttachment = Node.create({
       id: { default: "" },
       name: { default: "" },
       image: { default: false },
+      // 图片尺寸与对齐（作者反馈）：空串表示未设置；取值见 WIDTH_RE / ALIGNS。
+      width: { default: "" },
+      align: { default: "" },
     };
   },
 
@@ -372,6 +452,8 @@ export const DociAttachment = Node.create({
           id: element.getAttribute("data-attachment-id") ?? "",
           name: element.getAttribute("data-attachment-name") ?? "",
           image: element.getAttribute("data-attachment-image") === "1",
+          width: element.getAttribute("data-attachment-width") ?? "",
+          align: element.getAttribute("data-attachment-align") ?? "",
         }),
       },
       {
@@ -386,16 +468,20 @@ export const DociAttachment = Node.create({
   },
 
   renderHTML({ node }) {
-    return [
-      "span",
-      {
-        class: "doci-attachment",
-        "data-attachment-id": node.attrs.id,
-        "data-attachment-name": node.attrs.name,
-        "data-attachment-image": node.attrs.image ? "1" : "0",
-        contenteditable: "false",
-      },
-    ];
+    const attrs = {
+      class: "doci-attachment",
+      "data-attachment-id": node.attrs.id,
+      "data-attachment-name": node.attrs.name,
+      "data-attachment-image": node.attrs.image ? "1" : "0",
+      contenteditable: "false",
+    };
+    if (WIDTH_RE.test(node.attrs.width ?? "")) {
+      attrs["data-attachment-width"] = node.attrs.width;
+    }
+    if (ALIGNS.has(node.attrs.align ?? "")) {
+      attrs["data-attachment-align"] = node.attrs.align;
+    }
+    return ["span", attrs];
   },
 
   addNodeView() {
@@ -415,7 +501,8 @@ export const DociAttachment = Node.create({
       return bang >= 0 && bang < bracket ? bang : bracket;
     },
     tokenize(src) {
-      const match = /^(!?)\[([^\]\n]*)\]\(attachment:([a-z0-9]{8})\)/.exec(src);
+      // 标题位承载图片布局（`"w=50% align=center"`），旧文档没有标题时照旧命中。
+      const match = /^(!?)\[([^\]\n]*)\]\(attachment:([a-z0-9]{8})(?:\s+"([^"\n]*)")?\)/.exec(src);
       if (!match) {
         return undefined;
       }
@@ -425,20 +512,30 @@ export const DociAttachment = Node.create({
         text: match[2],
         id: match[3],
         image: match[1] === "!",
+        title: match[4] ?? "",
       };
     },
   },
 
   parseMarkdown(token) {
+    const layout = parseImageLayout(token.title);
     return {
       type: "dociAttachment",
-      attrs: { id: token.id ?? "", name: token.text ?? "", image: token.image === true },
+      attrs: {
+        id: token.id ?? "",
+        name: token.text ?? "",
+        image: token.image === true,
+        width: layout.width,
+        align: layout.align,
+      },
     };
   },
 
   renderMarkdown(node) {
     const name = node.attrs.name || store.get(node.attrs.id)?.name || node.attrs.id;
     const bang = node.attrs.image ? "!" : "";
-    return `${bang}[${name}](attachment:${node.attrs.id})`;
+    const title = layoutTitle(node.attrs);
+    const suffix = title ? ` "${title}"` : "";
+    return `${bang}[${name}](attachment:${node.attrs.id}${suffix})`;
   },
 });

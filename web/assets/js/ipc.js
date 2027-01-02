@@ -253,7 +253,7 @@ function normalizeMeta(reply) {
  * 分片处理避免一次拼接超大字符串。
  * @param {Uint8Array | ArrayBuffer} bytes 原始字节
  */
-function bytesToBase64(bytes) {
+export function bytesToBase64(bytes) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let binary = "";
   const chunk = 0x8000;
@@ -291,6 +291,9 @@ export const api = {
   recents: () => call("AppService.Recents").then(normalizeRecents),
   forgetRecent: (path) => invoke("AppService.ForgetRecent", { path }),
   pickExportPath: (name) => invoke("AppService.PickExportPath", { name }),
+  // 导出为 HTML（作者反馈）：路径由系统另存为对话框给出，HTML 文本由 Go 侧写盘。
+  pickExportHtmlPath: (name) => invoke("AppService.PickExportHtmlPath", { name }),
+  exportHtml: (path, html) => invoke("AppService.ExportHtml", { path, html }),
   // 降级面板的"用系统默认程序打开"：只打开已导出的文件，不产生临时副本（R-5.4.4）。
   openWithSystemDefault: (path) => invoke("AppService.OpenWithSystemDefault", { path }),
   prefs: {

@@ -125,7 +125,8 @@ export async function runMarkdownCheck(docApi, docEditor) {
 // --- M2-T2 双视图自检 ---
 
 /**
- * 双视图自检：视图入口数量、规范化白名单、三级列表光标往返、失真提示。
+ * 双视图自检：页面内无视图按钮（入口只在「视图」菜单与快捷键）、
+ * 规范化白名单、三级列表光标往返、失真提示。
  * @param {object} ctx shell.js 提供的视图上下文
  * @param {{instance: object, getMarkdown: () => string}} ctx.docEditor 编辑器句柄
  * @param {(source: string) => void} ctx.loadIntoView 装入权威源并回到所见即所得
@@ -136,7 +137,7 @@ export async function runMarkdownCheck(docApi, docEditor) {
  */
 export async function runViewCheck(ctx) {
   const facts = [];
-  facts.push(`views=${document.querySelectorAll("[data-view]").length}`);
+  facts.push(`viewbtns=${document.querySelectorAll("[data-view], #view-wysiwyg, #view-source").length}`);
 
   const base = "## 标题\n\n- 项\n";
   const whitelisted =
@@ -414,6 +415,97 @@ export async function runMathCheck(docApi, docEditor) {
   facts.push(
     `save=${submitted.ok && saved.ok ? "ok" : saved.code || submitted.code || "denied"}`,
   );
+
+  // 作者反馈：键入的公式文本要即时成节点，工具栏模板节点要能直接键入（R-5.2.20 b）。
+  const { instance } = docEditor;
+  const view = instance.view;
+  const key = (name) =>
+    Boolean(view.someProp("handleKeyDown", (fn) => fn(view, { key: name, preventDefault() {} })));
+  docEditor.setMarkdown("");
+  instance.commands.setTextSelection(1);
+  typeText(view, "$x^2$");
+  const typed = instance.state.doc.firstChild?.firstChild;
+  const typedOk = typed?.type.name === "inlineMath" && typed.attrs.latex === "x^2";
+
+  docEditor.setMarkdown("");
+  instance.commands.setTextSelection(1);
+  instance.commands.insertMathTemplate(false);
+  typeText(view, "a=b");
+  const chosen = instance.state.selection.node;
+  const inlineTpl =
+    chosen?.type.name === "inlineMath" && chosen.attrs.latex === "a=b" && key("Enter");
+  const inlineEnded = instance.getMarkdown().includes("$a=b$");
+
+  docEditor.setMarkdown("");
+  instance.commands.setTextSelection(1);
+  instance.commands.insertMathTemplate(true);
+  typeText(view, "y=1");
+  const blockTpl =
+    instance.state.doc.firstChild?.type.name === "blockMath" &&
+    instance.state.doc.firstChild.attrs.latex === "y=1" &&
+    key("Enter");
+  const blockEnded = instance.getMarkdown().includes("$$\ny=1\n$$");
+
+  docEditor.setMarkdown("");
+  instance.commands.setTextSelection(1);
+  instance.commands.insertMathTemplate(false);
+  key("Escape");
+  let emptyLeft = 0;
+  instance.state.doc.descendants((node) => {
+    if (node.type.name === "inlineMath" || node.type.name === "blockMath") {
+      emptyLeft += 1;
+    }
+    return true;
+  });
+  const inputOk = typedOk && inlineTpl && inlineEnded && blockTpl && blockEnded && emptyLeft === 0;
+  facts.push(
+    `input=${inputOk ? "ok" : `${typedOk}/${inlineTpl}/${inlineEnded}/${blockTpl}/${blockEnded}/${emptyLeft}`}`,
+  );
+
+  // 已定型公式与双击重编辑：点选后直接键入进入编辑态，不再把公式节点替换成字符；
+  // 双击打开浮动输入框，改值实时写回 latex，Enter 结束并关闭输入框。
+  const findNodePos = (name) => {
+    let found = -1;
+    instance.state.doc.descendants((node, pos) => {
+      if (found < 0 && node.type.name === name) {
+        found = pos;
+      }
+      return found < 0;
+    });
+    return found;
+  };
+  docEditor.setMarkdown("前 $a=b$ 后");
+  const reopenPos = findNodePos("inlineMath");
+  instance.commands.setNodeSelection(reopenPos);
+  key("c");
+  const typedIntoExisting =
+    findNodePos("inlineMath") >= 0 && instance.state.doc.nodeAt(reopenPos)?.attrs.latex === "a=bc";
+  key("Enter");
+  await sleep(30);
+  const existingKept = instance.getMarkdown().includes("$a=bc$");
+
+  docEditor.setMarkdown("段落 $k=1$ 末");
+  await sleep(40);
+  const mathEl = view.dom.querySelector(".doci-math-inline");
+  mathEl?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+  await sleep(40);
+  const proxy = document.querySelector(".doci-math-input");
+  const proxyOpened = Boolean(proxy && !proxy.hidden && proxy.value === "k=1");
+  let proxyEdited = false;
+  let proxyClosed = false;
+  if (proxyOpened) {
+    proxy.value = "k=2";
+    proxy.dispatchEvent(new Event("input", { bubbles: true }));
+    proxyEdited =
+      instance.state.doc.nodeAt(findNodePos("inlineMath"))?.attrs.latex === "k=2" &&
+      instance.getMarkdown().includes("$k=2$");
+    proxy.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await sleep(30);
+    proxyClosed = proxy.hidden === true && instance.getMarkdown().includes("$k=2$");
+  }
+  const editOk = typedIntoExisting && existingKept && proxyOpened && proxyEdited && proxyClosed;
+  const editDetail = `${typedIntoExisting}/${existingKept}/${proxyOpened}/${proxyEdited}/${proxyClosed}`;
+  facts.push(`edit=${editOk ? "ok" : editDetail}`);
 
   docEditor.setMarkdown("");
   return facts.join(" ");
@@ -705,8 +797,121 @@ export async function runFindCheck(ctx) {
   // Ctrl+N 直接新建：标题回到未命名，正文清空。
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", ctrlKey: true, bubbles: true }));
   await sleep(400);
-  const freshTitle = document.getElementById("doc-title").textContent;
+  const freshTitle = document.title;
   facts.push(`newn=${freshTitle.includes("未命名") ? "ok" : freshTitle.slice(0, 8)}`);
+
+  ctx.loadIntoView("");
+  return facts.join(" ");
+}
+/**
+ * 作者反馈批次验收：多级标题编号、代码块 NodeView（语言/行号/复制）、
+ * 表格上下文工具条、任务列表无圆点、Excel 内层标题隐藏、Windows 两列布局几何。
+ * @param {{docEditor: object, loadIntoView: Function, actions: object}} ctx shell 上下文
+ * @returns {Promise<string>} 一行结论
+ */
+export async function runFeatureCheck(ctx) {
+  const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+  const inst = ctx.docEditor.instance;
+  const facts = [];
+
+  // 多级标题编号：跳级补齐、已有编号刷新（重复执行结果不变）、无标题不改原文。
+  const headingSample = "# 标题A\n\n### 子标题B\n\n## 标题C\n\n### 子标题D\n";
+  ctx.loadIntoView(headingSample);
+  await ctx.actions.run("format.numbering");
+  const numbered = ctx.docEditor.getMarkdown();
+  const wantLines = ["# 1 标题A", "### 1.1.1 子标题B", "## 1.2 标题C", "### 1.2.1 子标题D"];
+  const linesOk = wantLines.every((line) => numbered.includes(line));
+  await ctx.actions.run("format.numbering");
+  const numberedAgain = ctx.docEditor.getMarkdown();
+  ctx.loadIntoView("正文无标题\n");
+  await ctx.actions.run("format.numbering");
+  const noHeadOk = ctx.docEditor.getMarkdown().trim() === "正文无标题";
+  const idempotent = numberedAgain === numbered;
+  const numOk = linesOk && idempotent && noHeadOk;
+  facts.push(`num=${numOk ? "ok" : `bad:${linesOk}/${idempotent}/${noHeadOk}`}`);
+
+  // 代码块：工具条语言下拉 + 行号条数 + 复制按钮，语言写回 Markdown 围栏。
+  ctx.loadIntoView("```go\nfmt.Println(1)\nfmt.Println(2)\n```\n");
+  await sleep(60);
+  const block = inst.view.dom.querySelector(".doci-code-block");
+  const select = block?.querySelector(".doci-code-lang");
+  const copy = block?.querySelector(".doci-code-copy");
+  const gutter = block?.querySelectorAll(".doci-code-line").length ?? 0;
+  const langOk = select?.value === "go" && gutter === 2;
+  if (select) {
+    select.value = "python";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  await sleep(60);
+  const codeMd = ctx.docEditor.getMarkdown();
+  const fenceOk = codeMd.includes("```python") && codeMd.includes("fmt.Println(1)");
+  let copyOk = false;
+  if (copy) {
+    copy.click();
+    await sleep(120);
+    copyOk = copy.textContent === "已复制" || copy.textContent === "复制失败";
+  }
+  facts.push(
+    `code=${langOk && fenceOk && copyOk ? "ok" : `bad:${select?.value}/${gutter}/${fenceOk}/${copyOk}`}`,
+  );
+
+  // 表格工具条：光标入表显示 9 个按钮，点"＋行下"后行数 +1。
+  ctx.loadIntoView("| A | B |\n| --- | --- |\n| 1 | 2 |\n");
+  await sleep(60);
+  const cell = inst.view.dom.querySelector("td");
+  let tableFacts = "bad:no-cell";
+  if (cell) {
+    inst.commands.setTextSelection(inst.view.posAtDOM(cell, 0) + 1);
+    await sleep(160);
+    const bar = document.querySelector(".doci-table-tools");
+    const shown = Boolean(bar && !bar.hidden) && bar.querySelectorAll(".doci-table-tool").length === 9;
+    const addRow = bar?.querySelector('[data-action-id="table.addRowAfter"]');
+    if (addRow && !addRow.disabled) {
+      addRow.click();
+      await sleep(200);
+    }
+    const rows = inst.view.dom.querySelectorAll("table tr").length;
+    tableFacts = shown && rows === 3 ? "ok" : `bad:${shown}/${rows}`;
+  }
+  facts.push(`tbl=${tableFacts}`);
+
+  // 任务列表：不叠加无序列表圆点。
+  ctx.loadIntoView("- [ ] 待办\n- [x] 完成\n");
+  await sleep(60);
+  const taskList = inst.view.dom.querySelector('ul[data-type="taskList"]');
+  const taskOk = Boolean(taskList) && getComputedStyle(taskList).listStyleType === "none";
+  facts.push(`task=${taskOk ? "ok" : "bad"}`);
+
+  // Excel 预览：组件内层 sheet 标题不再重复显示（预览舞台内隐藏）。
+  const stage = document.createElement("div");
+  stage.className = "doci-preview-stage";
+  const sheet = document.createElement("div");
+  sheet.className = "ofv-sheet";
+  const title = document.createElement("h3");
+  title.textContent = "Sheet1";
+  sheet.append(title);
+  stage.append(sheet);
+  document.body.append(stage);
+  const sheetHideOk = getComputedStyle(title).display === "none";
+  stage.remove();
+  facts.push(`xls=${sheetHideOk ? "ok" : "bad"}`);
+
+  // Windows 两列布局：侧栏顶到菜单栏下沿、底到状态栏上沿；工具栏左缘对齐正文列。
+  const menuBar = document.getElementById("menu-bar");
+  const pane = document.querySelector(".outline-pane");
+  const toolbar = document.getElementById("toolbar");
+  const appBody = document.querySelector(".app-body");
+  const statusBar = document.querySelector(".status-bar");
+  const sidesOk =
+    pane &&
+    menuBar &&
+    statusBar &&
+    pane.getBoundingClientRect().top <= menuBar.getBoundingClientRect().bottom + 1 &&
+    pane.getBoundingClientRect().bottom >= statusBar.getBoundingClientRect().top - 1;
+  const leftOk =
+    toolbar && appBody &&
+    Math.abs(toolbar.getBoundingClientRect().left - appBody.getBoundingClientRect().left) < 1;
+  facts.push(`layout=${sidesOk && leftOk ? "ok" : `bad:${sidesOk}/${leftOk}`}`);
 
   ctx.loadIntoView("");
   return facts.join(" ");
@@ -833,4 +1038,104 @@ export async function runBigCheck(ctx) {
   );
   const ms = Math.round(performance.now() - start);
   return `big=${ready ? "ok" : "FAIL"}/${ms}ms`;
+}// --- 图片布局自检（作者反馈） ---
+
+/**
+ * 图片布局自检：选中图片附件后出现 9 个按钮；设置宽度 50% 与居中对齐写回
+ * Markdown 标题位并作用到 DOM；重新解析后布局不丢；重置后回到旧格式原文。
+ * @param {{
+ *   openPath: (path: string) => Promise<{ok: boolean, code?: string}>,
+ *   loadIntoView: (source: string) => void,
+ *   docEditor: {instance: object, getMarkdown: () => string},
+ *   actions: object,
+ * }} ctx shell.js 提供的上下文
+ * @returns {Promise<string>} 一行结论
+ */
+export async function runImageLayoutCheck(ctx) {
+  const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+  const opened = await ctx.openPath("smoke-attach.doci");
+  if (!opened.ok) {
+    return `imgLayout=open:${opened.code || "bad"}`;
+  }
+  ctx.loadIntoView("![图](attachment:k3m9f2a1)\n");
+  await sleep(600);
+  const inst = ctx.docEditor.instance;
+  const bar = document.querySelector(".doci-image-tools");
+  const hiddenBefore = bar?.hidden === true;
+  const imagePos = () => {
+    let pos = -1;
+    inst.state.doc.descendants((node, at) => {
+      if (pos < 0 && node.type.name === "dociAttachment" && node.attrs.image === true) {
+        pos = at;
+      }
+      return true;
+    });
+    return pos;
+  };
+  const selectImage = () => {
+    const pos = imagePos();
+    if (pos >= 0) {
+      inst.commands.setNodeSelection(pos);
+    }
+    return pos;
+  };
+  selectImage();
+  await sleep(220);
+  const shown =
+    Boolean(bar && !bar.hidden) &&
+    bar.querySelectorAll(".doci-image-tool").length === 9 &&
+    bar.querySelector('[data-action-id="image.width.reset"]')?.getAttribute("aria-pressed") ===
+      "true";
+  const widthRun = await ctx.actions.run("image.width.50");
+  await sleep(260);
+  const mdW = ctx.docEditor.getMarkdown();
+  const nodeDom = () =>
+    inst.view.dom.querySelector('.doci-attachment[data-attachment-id="k3m9f2a1"]');
+
+  const widthOk =
+    widthRun &&
+    mdW.includes('![图](attachment:k3m9f2a1 "w=50%")') &&
+    nodeDom()?.style.width === "50%" &&
+    nodeDom()?.querySelector("img.doci-attachment-image")?.style.width === "100%" &&
+    bar?.querySelector('[data-action-id="image.width.50"]')?.getAttribute("aria-pressed") ===
+      "true";
+  selectImage();
+  const alignRun = await ctx.actions.run("image.align.center");
+  await sleep(260);
+  const mdC = ctx.docEditor.getMarkdown();
+  const wrap = nodeDom();
+  const alignStyle = wrap ? getComputedStyle(wrap) : null;
+  const alignOk =
+    alignRun &&
+    mdC.includes('![图](attachment:k3m9f2a1 "w=50% align=center")') &&
+    Boolean(wrap?.classList.contains("doci-attachment-align-center")) &&
+    alignStyle?.display === "block" &&
+    alignStyle?.textAlign === "center" &&
+    wrap?.querySelector("img.doci-attachment-image")?.style.width === "50%";
+  ctx.loadIntoView(mdC);
+  await sleep(600);
+  const roundOk =
+    ctx.docEditor.getMarkdown() === mdC &&
+    Boolean(inst.view.dom.querySelector(".doci-attachment-align-center"));
+  selectImage();
+  await ctx.actions.run("image.width.reset");
+  selectImage();
+  await ctx.actions.run("image.align.reset");
+  await sleep(260);
+  const plainOk =
+    ctx.docEditor.getMarkdown().trim() === "![图](attachment:k3m9f2a1)" &&
+    !inst.view.dom.querySelector(".doci-attachment-align-center") &&
+    (nodeDom()?.style.width ?? "") === "";
+  const parts = {
+    hid: hiddenBefore,
+    bar: shown,
+    width: widthOk,
+    align: alignOk,
+    round: roundOk,
+    plain: plainOk,
+  };
+  const bad = Object.entries(parts)
+    .filter(([, value]) => !value)
+    .map(([key]) => key);
+  return bad.length === 0 ? "imgLayout=ok" : `imgLayout=bad:${bad.join("/")}`;
 }

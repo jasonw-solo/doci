@@ -1,5 +1,5 @@
-// 文档视图层（M2-T9）：顶栏标题、窗口标题与最近文档列表的唯一写入点。
-// 真相在 Go 侧 Session；这里只回显，两处标题不会各写一套（R-5.1.11）。
+// 文档视图层（M2-T9）：窗口标题与最近文档列表的唯一写入点。
+// 真相在 Go 侧 Session；这里只回显，不会各写一套（R-5.1.11）。
 import { extensionOf, formatSize } from "/assets/js/editor/attachment.js";
 
 const FALLBACK_TITLE = "未命名文档";
@@ -19,21 +19,9 @@ function normalizeTitle(title) {
 }
 
 /**
- * 把标题写进顶栏与窗口标题。已保存状态下两者都是文件名去扩展名。
- * @param {HTMLElement} titleEl 顶栏标题元素
+ * 把标题写进窗口标题。页面内不再有顶栏标题（标题栏由系统窗口提供）。
+ * 已保存状态下是文件名去扩展名；空标题兜底为"未命名文档"。
  * @param {string} title Go 侧给出的标题
- * @returns {string} 实际写下的标题
- */
-export function showTitle(titleEl, title) {
-  const text = normalizeTitle(title);
-  titleEl.textContent = text;
-  document.title = text;
-  return text;
-}
-
-/**
- * 只改窗口标题：保存状态变化时顶栏标题不跟着变。
- * @param {string} title 文档标题
  */
 export function showWindowTitle(title) {
   document.title = normalizeTitle(title);
@@ -402,6 +390,24 @@ export async function exportAttachment(api, item) {
   const done = await api.doc.exportAttachment(item.id, picked.path);
   // path 随结果返回：降级面板导出后要接着用系统默认程序打开同一个文件（design 2.4.5）。
   return { ...done, path: picked.path };
+}
+
+/**
+ * 导出为 HTML（作者反馈）：另存为对话框给路径，页面生成单文件 HTML 后由 Go 侧写盘。
+ * 取消时不生成、不写盘；导出只新增目标文件，不修改文档、附件与清单。
+ * @param {object} api ipc 封装
+ * @param {string} title 文档标题（默认文件名）
+ * @param {() => Promise<{html: string, warnings: string[]}>} build 生成 HTML 文本的回调
+ * @returns {Promise<object>} 归一后的回包；取消时 `code` 为 `CANCEL`
+ */
+export async function exportHtml(api, title, build) {
+  const picked = await api.pickExportHtmlPath(title);
+  if (!picked.ok) {
+    return picked;
+  }
+  const built = await build();
+  const done = await api.exportHtml(picked.path, built.html);
+  return { ...done, path: picked.path, warnings: built.warnings ?? [] };
 }
 
 /**

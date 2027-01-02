@@ -1,4 +1,4 @@
-// 应用菜单栏（M4-T10，design §2.4.8）：6 个菜单 32 项，页面内自绘（D12），
+// 应用菜单栏（M4-T10，design §2.4.8）：6 个菜单 34 项，页面内自绘（D12），
 // 只持有动作 id，启用/勾选/执行全部经 actions 注册表；四类关闭触发走同一个 closeAll()。
 // 下拉层挂在 #menu-layer（不在 #menu-bar 内），所以顶层 6 个 aria-haspopup 项始终只有 6 个。
 
@@ -24,7 +24,7 @@ const SKIN_ITEMS = [
   { actionId: "view.skin.system" },
 ];
 
-/** 6 个顶层菜单与 32 个菜单项（子菜单入口 2 个，二级项 12 个）。 */
+/** 6 个顶层菜单与 34 个菜单项（子菜单入口 2 个，二级项 12 个）。 */
 export const MENU_DEFS = [
   {
     id: "file",
@@ -34,6 +34,7 @@ export const MENU_DEFS = [
       { actionId: "file.open" },
       { actionId: "file.save" },
       { actionId: "file.saveAs" },
+      { actionId: "file.exportHtml" },
       { sep: true },
       { actionId: "file.exit" },
     ],
@@ -80,6 +81,8 @@ export const MENU_DEFS = [
       { actionId: "format.orderedList" },
       { actionId: "format.taskList" },
       { actionId: "format.codeBlock" },
+      { sep: true },
+      { actionId: "format.numbering" },
     ],
   },
   {
@@ -135,18 +138,21 @@ export function createMenuBar({ bar, layer, actions, onRun, onFocusEditor, onOpe
       button.dataset.submenu = item.submenu;
       button.setAttribute("aria-haspopup", "menu");
       button.setAttribute("aria-expanded", "false");
+      const check = document.createElement("span");
+      check.className = "menu-check";
       const label = document.createElement("span");
+      label.className = "menu-item-label";
       label.textContent = item.label;
       const arrow = document.createElement("span");
       arrow.className = "menu-arrow";
       arrow.textContent = "▸";
-      button.append(label, arrow);
+      button.append(check, label, arrow);
     } else {
       const action = actions.get(item.actionId);
       button.dataset.actionId = item.actionId;
+      // 勾选标记留给 refresh() 按 pressed 写，初始为空（不能给可勾选项恒打 ✓）。
       const check = document.createElement("span");
       check.className = "menu-check";
-      check.textContent = action?.checkable ? "✓" : "";
       const label = document.createElement("span");
       label.className = "menu-item-label";
       label.textContent = action?.label ?? item.actionId;
@@ -200,8 +206,9 @@ export function createMenuBar({ bar, layer, actions, onRun, onFocusEditor, onOpe
   }
 
   const popupOf = (id) => popups.get(id) ?? null;
+  // 入口按钮也带 data-submenu，必须限定到真正的二级面板，否则会选到入口项本身。
   const subPopupOf = (subId) =>
-    layer.querySelector(`[data-submenu="${subId}"]`) ?? null;
+    layer.querySelector(`.menu-dropdown-sub[data-submenu="${subId}"]`) ?? null;
 
   const itemsOf = (popup) =>
     popup
@@ -261,6 +268,10 @@ export function createMenuBar({ bar, layer, actions, onRun, onFocusEditor, onOpe
       item.setAttribute("aria-disabled", String(snapshot.enabled !== true));
       if (action?.checkable) {
         item.setAttribute("aria-checked", String(snapshot.pressed === true));
+        const check = item.querySelector(".menu-check");
+        if (check) {
+          check.textContent = snapshot.pressed === true ? "✓" : "";
+        }
       }
       const baseTitle = action
         ? `${action.label}${action.shortcut ? ` · ${shortcutText(action.shortcut)}` : ""}`
@@ -460,12 +471,11 @@ export function createMenuBar({ bar, layer, actions, onRun, onFocusEditor, onOpe
         return true;
       }
       if (openSubId) {
-        closeSub();
+        const sub = subPopupOf(openSubId);
         const parent =
-          popupOf(openId)?.querySelector(`[data-submenu="${openSubId}"]`) ?? null;
-        if (parent) {
-          parent.focus();
-        }
+          sub?.parentElement?.querySelector(`[data-submenu="${openSubId}"]`) ?? null;
+        closeSub();
+        parent?.focus();
         return true;
       }
       cycleMenu(delta);

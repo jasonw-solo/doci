@@ -4,10 +4,10 @@
   !define APP_VERSION "1.0.0"
 !endif
 !ifndef APP_EXE
-  !define APP_EXE "..\dist\doci-x64-v${APP_VERSION}.exe"
+  !define APP_EXE "..\dist\doci-v${APP_VERSION}-windows-x64.exe"
 !endif
 !ifndef OUT_FILE
-  !define OUT_FILE "..\dist\doci-x64-v${APP_VERSION}-setup.exe"
+  !define OUT_FILE "..\dist\doci-v${APP_VERSION}-windows-x64-setup.exe"
 !endif
 !ifndef APP_SIZE_KB
   !define APP_SIZE_KB "25600"

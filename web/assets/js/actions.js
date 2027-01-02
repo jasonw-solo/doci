@@ -15,6 +15,8 @@ export const GROUPS = [
   "help",
   "attach",
   "app",
+  "table",
+  "image",
 ];
 
 /**
@@ -128,21 +130,69 @@ export function createActions(host) {
     }
     return handle.instance.state.selection.empty === false;
   };
-  // 插入公式用纯文本定界符：编辑器不装数学节点，KaTeX 只在渲染侧接管（M4-T11）。
-  const insertPlain = (text, caretBack = 0) => {
-    chain()
-      .insertContent(text)
-      .run();
-    if (caretBack > 0) {
-      const { instance } = editor();
-      const end = instance.state.selection.from;
-      instance.commands.setTextSelection(Math.max(end - caretBack, 0));
+  // 选区是否位于表格内：沿 $from 向上找 table 节点（表格工具条与动作用同一判定）。
+  const inTable = () => {
+    const handle = editor();
+    if (!handle) {
+      return false;
+    }
+    const { $from } = handle.instance.state.selection;
+    for (let depth = $from.depth; depth > 0; depth -= 1) {
+      if ($from.node(depth).type.name === "table") {
+        return true;
+      }
+    }
+    return false;
+  };
+  // 当前选区是否是图片附件节点（选中后由图片工具条调整大小与对齐）。
+  const selectedImage = () => {
+    const handle = editor();
+    if (!handle) {
+      return null;
+    }
+    const node = handle.instance.state.selection?.node;
+    if (node?.type?.name === "dociAttachment" && node.attrs.image === true) {
+      return node;
+    }
+    return null;
+  };
+  const imageBlocked = () => {
+    const cause = authoringBlocked();
+    if (cause) {
+      return cause;
+    }
+    return selectedImage() ? "" : "未选中图片附件";
+  };
+  const setImageAttrs = (attrs) => {
+    const handle = editor();
+    if (!handle) {
+      return;
+    }
+    const inst = handle.instance;
+    const selection = inst.state.selection;
+    const isImage = (node) =>
+      node?.type?.name === "dociAttachment" && node.attrs.image === true;
+    // updateAttributes 会重设节点标记并把 NodeSelection 降为文本选区，
+    // 导致图片布局工具条随即隐藏；记住位置并在丢失选区时恢复。
+    const pos = isImage(selection?.node) ? selection.from : -1;
+    inst.commands.updateAttributes("dociAttachment", attrs);
+    if (pos >= 0 && !isImage(inst.state.selection?.node)) {
+      if (inst.state.doc.nodeAt(pos)?.type?.name === "dociAttachment") {
+        inst.commands.setNodeSelection(pos);
+      }
+    }
+  };
+  // 公式动作（R-5.2.20 b）：直接插公式节点模板，落位与键入由 MathInput 按 D-TB2 接管。
+  const insertMath = (display) => {
+    const ok = chain().insertMathTemplate(display).run();
+    if (!ok) {
+      status(display ? "当前位置不能插入公式块" : "当前位置不能插入行内公式");
     }
   };
   const dispatch = (name) => void commands[name]();
 
   const list = [
-    // --- 文件（5） ---
+    // --- 文件（6） ---
     defineAction({
       id: "file.new",
       label: "新建",
@@ -176,6 +226,13 @@ export function createActions(host) {
       shortcut: { ctrl: true, shift: true, key: "s" },
       icon: "saveAs",
       run: () => dispatch("saveAsDocument"),
+    }),
+    // 导出为 HTML（作者反馈）：导出整篇文档（单文件，附件内嵌），不是导出附件。
+    defineAction({
+      id: "file.exportHtml",
+      label: "导出为 HTML…",
+      group: "file",
+      run: () => dispatch("exportHtml"),
     }),
     defineAction({
       id: "file.exit",
@@ -282,14 +339,14 @@ export function createActions(host) {
       label: "行内公式",
       group: "insert",
       icon: "inlineMath",
-      ...authoring(() => insertPlain("$ $", 2)),
+      ...authoring(() => insertMath(false)),
     }),
     defineAction({
       id: "insert.mathBlock",
       label: "公式块",
       group: "insert",
       icon: "blockMath",
-      ...authoring(() => insertPlain("$$\n\n$$", 3)),
+      ...authoring(() => insertMath(true)),
     }),
     defineAction({
       id: "insert.link",
@@ -395,6 +452,14 @@ export function createActions(host) {
       pressed: isActive("codeBlock"),
       ...authoring(() => chain().toggleCodeBlock().run()),
     }),
+    // 多级标题编号（作者反馈）：按全文大纲刷新 1 / 1.1 / 1.1.1 编号。
+    defineAction({
+      id: "format.numbering",
+      label: "多级标题编号",
+      group: "format",
+      icon: "numbering",
+      ...authoring(() => dispatch("headingNumbering")),
+    }),
 
     // --- 标题（8）：菜单是 format.heading 子菜单，工具栏是同一个动作的下拉。 ---
     defineAction({
@@ -484,6 +549,92 @@ export function createActions(host) {
         run: () => commands.setSkinChoice(skin),
       }),
     ),
+
+    // --- 表格（9）：光标在表格内时由上下文工具条呈现（tabletools.js），不进菜单与 #toolbar。 ---
+    ...[
+      ["table.addRowBefore", "上方插入行", "addRowBefore"],
+      ["table.addRowAfter", "下方插入行", "addRowAfter"],
+      ["table.addColumnBefore", "左侧插入列", "addColumnBefore"],
+      ["table.addColumnAfter", "右侧插入列", "addColumnAfter"],
+      ["table.deleteRow", "删除当前行", "deleteRow"],
+      ["table.deleteColumn", "删除当前列", "deleteColumn"],
+      ["table.mergeCells", "合并单元格", "mergeCells"],
+      ["table.splitCell", "拆分单元格", "splitCell"],
+      ["table.deleteTable", "删除表格", "deleteTable"],
+    ].map(([id, label, command]) =>
+      defineAction({
+        id,
+        label,
+        group: "table",
+        enabled: () => authoringBlocked() === "" && inTable() && can(command)(),
+        reason: () => {
+          const cause = authoringBlocked();
+          if (cause) {
+            return cause;
+          }
+          if (!inTable()) {
+            return "光标不在表格内";
+          }
+          return can(command)() ? "" : "当前表格不支持该操作";
+        },
+        run: () => chain()[command]().run(),
+      }),
+    ),
+
+    // --- 图片布局（9）：选中图片附件后由上下文工具条呈现（imagelayout.js），不进菜单与 #toolbar。 ---
+    ...[
+      ["25%", "宽度 25%"],
+      ["50%", "宽度 50%"],
+      ["75%", "宽度 75%"],
+      ["100%", "宽度 100%"],
+    ].map(([width, label]) =>
+      defineAction({
+        id: `image.width.${width.replace("%", "")}`,
+        label,
+        group: "image",
+        checkable: true,
+        pressed: () => selectedImage()?.attrs.width === width,
+        enabled: () => imageBlocked() === "",
+        reason: imageBlocked,
+        run: () => setImageAttrs({ width }),
+      }),
+    ),
+    defineAction({
+      id: "image.width.reset",
+      label: "原始宽度",
+      group: "image",
+      checkable: true,
+      pressed: () => (selectedImage()?.attrs.width ?? "") === "",
+      enabled: () => imageBlocked() === "",
+      reason: imageBlocked,
+      run: () => setImageAttrs({ width: "" }),
+    }),
+    ...[
+      ["left", "左对齐"],
+      ["center", "居中对齐"],
+      ["right", "右对齐"],
+    ].map(([align, label]) =>
+      defineAction({
+        id: `image.align.${align}`,
+        label,
+        group: "image",
+        checkable: true,
+        pressed: () => selectedImage()?.attrs.align === align,
+        enabled: () => imageBlocked() === "",
+        reason: imageBlocked,
+        run: () => setImageAttrs({ align }),
+      }),
+    ),
+    defineAction({
+      id: "image.align.reset",
+      label: "默认对齐",
+      group: "image",
+      checkable: true,
+      pressed: () => (selectedImage()?.attrs.align ?? "") === "",
+      enabled: () => imageBlocked() === "",
+      reason: imageBlocked,
+      run: () => setImageAttrs({ align: "" }),
+    }),
 
     // --- 帮助（2） ---
     defineAction({

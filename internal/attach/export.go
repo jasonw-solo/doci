@@ -104,6 +104,13 @@ func WriteData(target string, payload []byte) error {
 	return copyOut(target, int64(len(payload)), bytes.NewReader(payload))
 }
 
+// WriteExport writes a standalone export file (the single-file HTML export)
+// through the same temporary file and disk-room check as an attachment export,
+// so a failed export never leaves a half written file behind.
+func WriteExport(target string, payload []byte) error {
+	return copyOut(target, int64(len(payload)), bytes.NewReader(payload))
+}
+
 // CopyEntry streams one container entry to target, writing through a temporary
 // file so a failed copy leaves nothing behind. The container is only read, so
 // an export cannot change the manifest digests (R-5.3.8).

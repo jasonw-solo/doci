@@ -85,6 +85,44 @@
   padding-left: 1.6em;
 }
 
+/* 任务列表：每行前面只有复选框，不叠加无序列表圆点。 */
+.editor-host .ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.2em;
+}
+
+.editor-host .ProseMirror ul[data-type="taskList"] li {
+  display: flex;
+  gap: 0.45em;
+  align-items: flex-start;
+}
+
+.editor-host .ProseMirror ul[data-type="taskList"] li > label {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-top: 0.35em;
+  user-select: none;
+}
+
+.editor-host .ProseMirror ul[data-type="taskList"] li > label input {
+  margin: 0;
+}
+
+.editor-host .ProseMirror ul[data-type="taskList"] li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.editor-host .ProseMirror ul[data-type="taskList"] li > div > p {
+  margin: 0;
+}
+
+.editor-host .ProseMirror ul[data-type="taskList"] ul[data-type="taskList"] {
+  margin-top: 0.25em;
+  padding-left: 0.4em;
+}
+
 .editor-host .ProseMirror blockquote {
   margin: 0;
   padding-left: 0.9em;
@@ -116,6 +154,99 @@
   padding: 0;
   background: none;
   color: inherit;
+}
+
+/* 代码块增强（作者反馈）：顶部工具条（语言下拉 + 复制）、左侧行号列；
+   行号与工具条都由 NodeView 生成，不写入 Markdown 权威源。 */
+.doci-code-block {
+  overflow: hidden;
+  border: 1px solid var(--ui-line-soft);
+  border-radius: 4px;
+  background: var(--editor-code-bg);
+}
+
+.doci-code-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ui-line-soft);
+  background: var(--ui-bg-subtle);
+}
+
+.doci-code-lang {
+  max-width: 45%;
+  padding: 1px 4px;
+  border: 1px solid var(--ui-control-border);
+  border-radius: 4px;
+  background: var(--ui-control-bg);
+  color: var(--ui-fg);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.doci-code-copy {
+  padding: 1px 8px;
+  border: 1px solid var(--ui-control-border);
+  border-radius: 4px;
+  background: var(--ui-control-bg);
+  color: var(--ui-fg);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.doci-code-copy:hover {
+  background: var(--ui-hover);
+}
+
+.doci-code-lang:focus-visible,
+.doci-code-copy:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+
+.doci-code-body {
+  display: flex;
+  align-items: stretch;
+  overflow: auto;
+}
+
+.doci-code-gutter {
+  position: sticky;
+  left: 0;
+  flex: 0 0 auto;
+  padding: 10px 8px 10px 10px;
+  border-right: 1px solid var(--ui-line-soft);
+  background: var(--editor-code-bg);
+  color: var(--ui-fg-subtle);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 0.92em;
+  line-height: 1.55;
+  text-align: right;
+  user-select: none;
+}
+
+.doci-code-line {
+  display: block;
+}
+
+.editor-host .ProseMirror .doci-code-block pre {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  line-height: 1.55;
+  white-space: pre;
+}
+
+.editor-host .ProseMirror .doci-code-block pre code {
+  display: block;
+  font-size: 1em;
 }
 
 .editor-host .ProseMirror mark {
@@ -156,6 +287,46 @@
   font-family: system-ui, sans-serif;
   font-size: 11px;
 }
+
+/* 空模板占位（R-5.2.20 b）：工具栏插入后显示 `$…$` / `$$…$$`，直接键入公式体。 */
+.doci-math-empty {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--ui-chip);
+  color: var(--ui-fg-muted);
+  font-family: Consolas, "Cascadia Mono", monospace;
+}
+
+.doci-math-inline.ProseMirror-selectednode,
+.doci-math-block.ProseMirror-selectednode {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+
+/* 公式源码浮动输入框（§2.4.10）：真实 textarea，承载输入法、粘贴与光标编辑。 */
+.doci-math-input {
+  position: fixed;
+  z-index: 950;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--ui-control-border);
+  border-radius: 6px;
+  background: var(--ui-control-bg);
+  color: var(--ui-fg);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 13px;
+  line-height: 20px;
+  resize: vertical;
+}
+
+.doci-math-input:focus {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+
+.doci-math-input[hidden] {
+  display: none;
+}
 /* 附件（M2-T4）：图片内嵌与文件卡片两种形态，尺码只跟随正文宽度。 */
 .doci-attachment {
   display: inline-flex;
@@ -171,11 +342,43 @@
   display: inline-block;
 }
 
+/* 图片对齐（作者反馈）：对齐时容器铺满整行，图片按百分比宽度内联排布。 */
+.doci-attachment-align-left,
+.doci-attachment-align-center,
+.doci-attachment-align-right {
+  display: block;
+  max-width: 100%;
+}
+
+.doci-attachment-align-left {
+  text-align: left;
+}
+
+.doci-attachment-align-center {
+  text-align: center;
+}
+
+.doci-attachment-align-right {
+  text-align: right;
+}
+
+.doci-attachment-align-left .doci-attachment-image,
+.doci-attachment-align-center .doci-attachment-image,
+.doci-attachment-align-right .doci-attachment-image {
+  display: inline-block;
+}
+
 .doci-attachment-image {
   display: block;
   max-width: 100%;
   height: auto;
   border-radius: 6px;
+}
+
+/* 选中图片附件时给节点描边，提示可调整布局。 */
+.doci-attachment.ProseMirror-selectednode {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
 }
 
 .doci-attachment-file {

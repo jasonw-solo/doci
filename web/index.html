@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <!-- CSP（R-5.4.12）：外链一律禁止，页面只从本地加载；连接仅限同源（IPC 不走网络）。
        mygo 的前端服务没有注入响应头的钩子，因此用等价效果的 meta 声明。 -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; worker-src blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- worker-src 放行 'self'：pdf.js 用同源 worker URL 建 Worker（只写 blob: 会被拦下退化成
+       fake worker）；connect-src 放行 blob: 供 fake worker 回退路径连接。两者都是同源产物，
+       不引入外部域名（R-5.4.12）。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>doci</title>
   <link rel="stylesheet" href="/vendor/bootstrap/bootstrap@5.3.9/dist/css/bootstrap.min.css">
@@ -88,52 +91,10 @@
 </head>
 <body>
   <div class="app">
-    <header class="app-bar">
-      <span class="app-name">doci</span>
-      <span class="app-title" id="doc-title">未命名文档</span>
-      <div class="view-switch" role="group" aria-label="视图">
-        <button class="btn btn-sm btn-outline-secondary" id="view-wysiwyg" data-view="wysiwyg"
-          type="button">所见即所得</button>
-        <button class="btn btn-sm btn-outline-secondary" id="view-source" data-view="source"
-          type="button">Markdown 源码</button>
-      </div>
-      <span class="app-count" id="doc-count"></span>
-      <span class="app-status" id="status">正在连接 Go 服务…</span>
-    </header>
-    <!-- 菜单栏与工具栏都是页面内自绘（D12），次序固定：app-bar → menu-bar → toolbar（design §2.4.8）。 -->
+    <!-- Windows 常规布局：系统标题栏 → 菜单栏 → 工作区（左侧栏 + 右侧工具栏/编辑区）→ 底部状态栏。
+         侧栏顶到菜单栏下沿，工具栏左缘与编辑区左缘对齐（不再横跨整个窗口）。 -->
     <div class="menu-bar" id="menu-bar" role="menubar" aria-label="主菜单"></div>
-    <div class="toolbar" id="toolbar" role="toolbar" aria-label="格式工具栏"></div>
-    <div class="find-bar" id="find-bar" hidden>
-      <input class="form-control form-control-sm find-input" id="find-input" type="text" placeholder="查找"
-        autocomplete="off" spellcheck="false">
-      <input class="form-control form-control-sm find-input" id="replace-input" type="text" placeholder="替换为"
-        autocomplete="off" spellcheck="false">
-      <span class="find-count" id="find-count" title="匹配数量">0</span>
-      <button class="btn btn-sm btn-outline-secondary" id="find-prev" type="button">上一处</button>
-      <button class="btn btn-sm btn-outline-secondary" id="find-next" type="button">下一处</button>
-      <button class="btn btn-sm btn-outline-secondary" id="find-replace-all" type="button">全部替换</button>
-      <button class="btn btn-sm btn-outline-secondary" id="find-close" type="button">关闭</button>
-    </div>
-    <div class="draft-banner" id="data-banner" hidden>
-      <span class="draft-banner-text" id="data-banner-text"></span>
-      <button class="btn btn-sm btn-primary" id="data-banner-detail" type="button">查看数据目录</button>
-      <button class="btn btn-sm btn-outline-secondary" id="data-banner-close" type="button">知道了</button>
-    </div>
-    <div class="draft-banner" id="draft-banner" hidden>
-      <span class="draft-banner-text" id="draft-banner-text"></span>
-      <button class="btn btn-sm btn-primary" id="draft-restore" type="button">恢复</button>
-      <button class="btn btn-sm btn-outline-secondary" id="draft-ignore" type="button">忽略</button>
-      <button class="btn btn-sm btn-outline-secondary" id="draft-delete" type="button">删除</button>
-    </div>
-    <!-- 打开大容器（>100MB）的进度条，可取消（M5-T6、R-5.5.9）。 -->
-    <div class="draft-banner open-progress" id="open-progress" hidden>
-      <span class="draft-banner-text" id="open-progress-text"></span>
-      <div class="open-progress-track" aria-hidden="true">
-        <div class="open-progress-fill" id="open-progress-fill"></div>
-      </div>
-      <button class="btn btn-sm btn-outline-secondary" id="open-progress-cancel" type="button">取消</button>
-    </div>
-    <main class="app-body">
+    <div class="workspace">
       <aside class="outline-pane" aria-label="文档导航">
         <div class="outline-title">最近文档</div>
         <nav class="recent-list" id="recent-list"></nav>
@@ -144,10 +105,50 @@
       </aside>
       <div class="pane-grip" id="pane-grip" role="separator" aria-orientation="vertical"
         aria-label="调整侧栏宽度"></div>
-      <div class="editor-host" id="editor-host"></div>
-      <textarea class="source-view" id="source-view" spellcheck="false" aria-label="Markdown 源码"
-        hidden></textarea>
-    </main>
+      <div class="work-main">
+        <div class="toolbar" id="toolbar" role="toolbar" aria-label="格式工具栏"></div>
+        <div class="find-bar" id="find-bar" hidden>
+          <input class="form-control form-control-sm find-input" id="find-input" type="text" placeholder="查找"
+            autocomplete="off" spellcheck="false">
+          <input class="form-control form-control-sm find-input" id="replace-input" type="text" placeholder="替换为"
+            autocomplete="off" spellcheck="false">
+          <span class="find-count" id="find-count" title="匹配数量">0</span>
+          <button class="btn btn-sm btn-outline-secondary" id="find-prev" type="button">上一处</button>
+          <button class="btn btn-sm btn-outline-secondary" id="find-next" type="button">下一处</button>
+          <button class="btn btn-sm btn-outline-secondary" id="find-replace-all" type="button">全部替换</button>
+          <button class="btn btn-sm btn-outline-secondary" id="find-close" type="button">关闭</button>
+        </div>
+        <div class="draft-banner" id="data-banner" hidden>
+          <span class="draft-banner-text" id="data-banner-text"></span>
+          <button class="btn btn-sm btn-primary" id="data-banner-detail" type="button">查看数据目录</button>
+          <button class="btn btn-sm btn-outline-secondary" id="data-banner-close" type="button">知道了</button>
+        </div>
+        <div class="draft-banner" id="draft-banner" hidden>
+          <span class="draft-banner-text" id="draft-banner-text"></span>
+          <button class="btn btn-sm btn-primary" id="draft-restore" type="button">恢复</button>
+          <button class="btn btn-sm btn-outline-secondary" id="draft-ignore" type="button">忽略</button>
+          <button class="btn btn-sm btn-outline-secondary" id="draft-delete" type="button">删除</button>
+        </div>
+        <!-- 打开大容器（>100MB）的进度条，可取消（M5-T6、R-5.5.9）。 -->
+        <div class="draft-banner open-progress" id="open-progress" hidden>
+          <span class="draft-banner-text" id="open-progress-text"></span>
+          <div class="open-progress-track" aria-hidden="true">
+            <div class="open-progress-fill" id="open-progress-fill"></div>
+          </div>
+          <button class="btn btn-sm btn-outline-secondary" id="open-progress-cancel" type="button">取消</button>
+        </div>
+        <main class="app-body">
+          <div class="editor-host" id="editor-host"></div>
+          <textarea class="source-view" id="source-view" spellcheck="false" aria-label="Markdown 源码"
+            hidden></textarea>
+        </main>
+      </div>
+    </div>
+    <!-- 底部状态栏：左侧状态提示、右侧字数（R-5.2.11、R-5.5.10）。 -->
+    <footer class="status-bar" aria-label="状态栏">
+      <span class="status-text" id="status">正在连接 Go 服务…</span>
+      <span class="status-count" id="doc-count"></span>
+    </footer>
   </div>
   <div class="attach-menu" id="attach-menu" role="menu" hidden>
     <button type="button" class="attach-menu-item" role="menuitem" data-action="export">导出附件</button>

@@ -7,8 +7,9 @@ import { Markdown } from "@tiptap/markdown";
 import { Table, TableKit } from "@tiptap/extension-table";
 import { Image } from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { BlockMath, InlineMath } from "/assets/js/editor/math.js";
+import { BlockMath, InlineMath, MathInput } from "/assets/js/editor/math.js";
 import { DociAttachment } from "/assets/js/editor/attachment.js";
+import { DociCodeBlock } from "/assets/js/editor/codeblock.js";
 import { DociFootnoteRef, DociRawBlock, renderCompactTable } from "/assets/js/editor/markdown.js";
 import { createPasteHandler } from "/assets/js/editor/paste.js";
 
@@ -32,6 +33,50 @@ const DociTable = Table.extend({
  * @param {(files: File[]) => void} [options.onPasteFiles] 剪贴板文件回调（M3-T5）
  * @param {number} [options.commitDelay] 防抖间隔（毫秒）
  */
+// 解析与编辑共用的扩展清单：新建编辑器与导出时的离屏解析都从这里取，避免两处漂移。
+function buildExtensions() {
+  return [
+    // 代码块换成带语言选择/复制/行号的 NodeView（仍走 codeBlock 同语义与 ```lang 往返）。
+    StarterKit.configure({ codeBlock: false }),
+    DociCodeBlock,
+    Markdown,
+    // M2-T8：子集外的块级原文整体保留为只读块，序列化逐字节还原。
+    DociRawBlock,
+    // 超集行内语法：脚注引用原样保留，不被转义。
+    DociFootnoteRef,
+    // 关掉列宽拖拽与 vendored 表格序列化：宽度/空格都不该进权威源。
+    TableKit.configure({ table: false }),
+    DociTable,
+    // 子集内 StarterKit 没覆盖的两项：图片与任务列表（R-5.2.3）。
+    Image,
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    InlineMath,
+    BlockMath,
+    MathInput,
+    DociAttachment,
+  ];
+}
+
+/**
+ * 把 Markdown 解析为 ProseMirror 文档（导出为 HTML 用）：离屏编辑器解析后立即销毁，
+ * 不挂到页面，因此 NodeView 不绘制、不读取附件，也不触发任何更新回调。
+ * @param {string} markdown 权威源文本
+ * @returns {object} ProseMirror 文档节点
+ */
+export function parseMarkdownDoc(markdown) {
+  const host = document.createElement("div");
+  const editor = new Editor({
+    element: host,
+    extensions: buildExtensions(),
+    content: markdown ?? "",
+    contentType: "markdown",
+  });
+  const docNode = editor.state.doc;
+  editor.destroy();
+  return docNode;
+}
+
 export function createEditor({
   element,
   markdown = "",
@@ -46,24 +91,7 @@ export function createEditor({
 
   const editor = new Editor({
     element,
-    extensions: [
-      StarterKit,
-      Markdown,
-      // M2-T8：子集外的块级原文整体保留为只读块，序列化逐字节还原。
-      DociRawBlock,
-      // 超集行内语法：脚注引用原样保留，不被转义。
-      DociFootnoteRef,
-      // 关掉列宽拖拽与 vendored 表格序列化：宽度/空格都不该进权威源。
-      TableKit.configure({ table: false }),
-      DociTable,
-      // 子集内 StarterKit 没覆盖的两项：图片与任务列表（R-5.2.3）。
-      Image,
-      TaskList,
-      TaskItem.configure({ nested: true }),
-      InlineMath,
-      BlockMath,
-      DociAttachment,
-    ],
+    extensions: buildExtensions(),
     content: markdown,
     contentType: "markdown",
     editorProps: {

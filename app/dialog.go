@@ -17,6 +17,9 @@ const docExt = ".doci"
 // docFilters limits the document dialogs to doci containers.
 var docFilters = []mygo.FileFilter{{Name: "doci 文档", Extensions: []string{"doci"}}}
 
+// htmlFilters limits the HTML export dialog to web pages.
+var htmlFilters = []mygo.FileFilter{{Name: "HTML 网页", Extensions: []string{"html", "htm"}}}
+
 // anyFilters lets the insert dialog pick files of any kind.
 var anyFilters = []mygo.FileFilter{{Name: "所有文件", Extensions: []string{"*"}}}
 
@@ -32,10 +35,12 @@ const (
 	PickSaveDocMode
 	// PickInsertFilesMode picks attachments, several at a time.
 	PickInsertFilesMode
+	// PickExportHtmlMode picks where the single-file HTML export lands.
+	PickExportHtmlMode
 )
 
 // saves reports whether the mode opens the native save dialog.
-func (m PickMode) saves() bool { return m == PickSaveDocMode }
+func (m PickMode) saves() bool { return m == PickSaveDocMode || m == PickExportHtmlMode }
 
 // NameArg is the payload of the picker methods that need a default file name.
 type NameArg struct {
@@ -158,6 +163,65 @@ func (s *AppService) PickExportPath(arg NameArg) PathResult {
 		return PathResult{Result: Failure(err)}
 	}
 	return PathResult{Result: Success(), Path: target}
+}
+
+// PickExportHtmlPath asks where the single-file HTML export should land. The
+// default name is the document title plus .html; the path is checked before the
+// page builds and hands over the export.
+func (s *AppService) PickExportHtmlPath(arg NameArg) PathResult {
+	name := strings.TrimSpace(arg.Name)
+	if name == "" {
+		name = docfile.DefaultTitle
+	}
+	if strings.EqualFold(filepath.Ext(name), docExt) {
+		name = strings.TrimSuffix(name, filepath.Ext(name)) + htmlExt
+	} else if !strings.EqualFold(filepath.Ext(name), htmlExt) &&
+		!strings.EqualFold(filepath.Ext(name), ".htm") {
+		name += htmlExt
+	}
+	picked, err := s.pickDialog(PickExportHtmlMode, mygo.SaveDialogOptions{
+		Title:       "导出为 HTML",
+		DefaultPath: name,
+		Filters:     htmlFilters,
+	})
+	if err != nil {
+		return PathResult{Result: pickFailure("PickExportHtmlPath", err)}
+	}
+	if len(picked) == 0 {
+		return PathResult{Result: Result{Code: CodeCancel, Message: "已取消导出"}}
+	}
+	target, err := htmlExportTarget(picked[0])
+	if err != nil {
+		return PathResult{Result: Failure(err)}
+	}
+	return PathResult{Result: Success(), Path: target}
+}
+
+// htmlExportTarget checks the path the system save dialog returned for an HTML
+// export: empty, relative or walking-up answers are refused, a `.doci` target
+// is refused so an export cannot overwrite a document, and a missing extension
+// gets `.html`.
+func htmlExportTarget(picked string) (string, error) {
+	target := strings.TrimSpace(picked)
+	if target == "" {
+		return "", badTarget("export path is empty")
+	}
+	if !filepath.IsAbs(target) {
+		return "", badTarget("export path must be absolute")
+	}
+	if hasParentSegment(target) {
+		return "", badTarget("export path must not walk up a folder")
+	}
+	if strings.EqualFold(filepath.Ext(target), docExt) {
+		return "", badTarget("an HTML export cannot be written as .doci")
+	}
+	if filepath.Ext(target) == "" {
+		target += htmlExt
+	}
+	if filepath.Base(target) == htmlExt {
+		return "", badTarget("export path has no file name")
+	}
+	return target, nil
 }
 
 // docSaveTarget checks the path the system save dialog returned. The dialog is

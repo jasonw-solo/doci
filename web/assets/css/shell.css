@@ -1,46 +1,34 @@
-/* Shell layout: one header bar plus a scrolling body (M0 skeleton). */
+/* Shell layout：菜单栏/工具栏 + 滚动正文 + 底部状态栏（M0 skeleton）。 */
 .app {
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
-.app-bar {
+/* 底部状态栏（Windows 桌面软件常规布局）：左侧状态提示、右侧字数。 */
+.status-bar {
   display: flex;
   gap: 12px;
-  align-items: baseline;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--ui-line-soft);
+  align-items: center;
+  padding: 4px 14px;
+  border-top: 1px solid var(--ui-line-soft);
   background: var(--ui-bg);
+  color: var(--ui-status-fg);
+  font-size: 12px;
   flex: 0 0 auto;
 }
 
-.app-name {
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.app-title {
-  font-weight: 500;
-}
-
-.app-count {
-  margin-left: auto;
-  font-size: 12px;
-  opacity: 0.7;
-}
-
-.app-status {
-  font-size: 12px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--ui-status-bg);
-  color: var(--ui-status-fg);
-  margin-left: 12px;
-  max-width: 46ch;
+.status-text {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.status-count {
+  flex: 0 0 auto;
+  opacity: 0.8;
 }
 
 /* 恢复草稿横幅（M2-T10）：只在启动或打开文档时发现未保存草稿才出现。 */
@@ -81,12 +69,6 @@
   transition: width 0.12s linear;
 }
 
-/* 视图切换入口只有这两个按钮（R-5.2.8：禁止第三视图）。 */
-.view-switch {
-  display: flex;
-  gap: 4px;
-  align-self: center;
-}
 
 /* 链接地址输入（M4-T12）：页面内独立文本输入，只收 URL，不采集文件路径。 */
 #link-dialog {
@@ -201,13 +183,13 @@
   opacity: 0.65;
 }
 
-.menu-item[aria-disabled="true"] .menu-item-key,
-.menu-arrow {
+.menu-item[aria-disabled="true"] .menu-item-key {
   color: var(--ui-menu-disabled-fg);
 }
 
 .menu-arrow {
   font-size: 11px;
+  opacity: 0.65;
 }
 
 .menu-sep {
@@ -344,6 +326,61 @@
   white-space: pre-wrap;
 }
 
+/* 表格与图片上下文工具条（作者反馈）：贴节点显示，fixed 定位不占文档流；
+   不放进 #toolbar（R-5.2.19 的 15 个控件集合不变）。 */
+.doci-table-tools,
+.doci-image-tools {
+  position: fixed;
+  z-index: 900;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 2px 4px;
+  border: 1px solid var(--ui-tool-border);
+  border-radius: 6px;
+  background: var(--ui-tool-bg);
+  box-shadow: 0 4px 12px var(--ui-shadow);
+}
+
+.doci-table-tools[hidden],
+.doci-image-tools[hidden] {
+  display: none;
+}
+
+.doci-table-tool,
+.doci-image-tool {
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--ui-menu-fg);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.doci-table-tool:hover:not(:disabled),
+.doci-image-tool:hover:not(:disabled) {
+  background: var(--ui-tool-hover);
+}
+
+/* 图片工具条按下态：当前宽度/对齐高亮。 */
+.doci-image-tool[aria-pressed="true"] {
+  background: var(--ui-tool-hover);
+}
+
+.doci-table-tool:disabled,
+.doci-image-tool:disabled {
+  color: var(--ui-menu-disabled-fg);
+  cursor: default;
+}
+
+.doci-table-tool:focus-visible,
+.doci-image-tool:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+
 /* 查找替换栏（M2-T6）：Ctrl+F 才出现，不占用正文视图。 */
 .find-bar {
   display: flex;
@@ -367,6 +404,24 @@
   font-size: 12px;
   opacity: 0.75;
   text-align: right;
+}
+
+/* 工作区（Windows 常规布局）：左列侧栏顶到菜单栏下沿、底到状态栏上沿；
+   右列自上而下是工具栏/查找栏/横幅/滚动正文。工具栏左缘与编辑区左缘对齐。 */
+.workspace {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 18px;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.work-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
 .app-body {
@@ -409,14 +464,13 @@
   background: var(--ui-scrollbar-thumb-hover);
 }
 
-/* 大纲（M2-T5）：随正文滚动区吸顶；窄窗口收起，正文独占宽度。 */
+/* 大纲（M2-T5）：独立列，从菜单栏下沿一直延伸到状态栏上沿并自行滚动；
+   窄窗口收起，正文独占宽度。 */
 .outline-pane {
-  position: sticky;
-  top: 0;
   flex: 0 0 var(--sidebar-w, 180px);
   width: var(--sidebar-w, 180px);
-  max-height: calc(100vh - 96px);
-  padding-right: 12px;
+  min-height: 0;
+  padding: 12px 12px 12px 14px;
   overflow: auto;
   border-right: 1px solid var(--ui-line-soft);
   font-size: 13px;
@@ -427,11 +481,11 @@
   display: none;
 }
 
-/* 侧栏宽度拖拽条（M5-T4）：负外边距抵消 .app-body 的间距，不改变正文起点。 */
+/* 侧栏宽度拖拽条（M5-T4）：负外边距抵消 .workspace 的间距，不改变正文起点。 */
 .pane-grip {
   flex: 0 0 6px;
   align-self: stretch;
-  min-height: 120px;
+  min-height: 0;
   margin: 0 -12px;
   border-radius: 3px;
   cursor: col-resize;
@@ -628,6 +682,12 @@
 .source-view {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* Excel 预览：sheet 名已由顶部标签（.ofv-tabs）给出，sheet 内再画一遍标题是重复的。
+   组件样式来自 vendor（不改 vendor 文件），在这里按预览舞台前缀隐藏内层 h3。 */
+.doci-preview-stage .ofv-sheet > h3 {
+  display: none;
 }
 
 @media (max-width: 720px) {

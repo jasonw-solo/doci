@@ -5,6 +5,7 @@ package shell
 import (
 	"errors"
 	"io/fs"
+	"log"
 	"sync/atomic"
 
 	"github.com/egoist/mygo"
@@ -76,6 +77,9 @@ type Options struct {
 	Title string
 	// Width and Height of the window in DIPs.
 	Width, Height int
+	// Icon is a PNG image for the title bar and taskbar button (Windows,
+	// Linux); nil leaves the application icon from the executable.
+	Icon []byte
 	// Services are bound to the page and callable with window.mygo.
 	Services []any
 	// Geometry remembers the window position, size and maximized state across
@@ -148,6 +152,11 @@ func Run(o Options) error {
 			opts.StateKey = windowStateKey
 		}
 		win := mygo.NewWindow(opts)
+		if len(o.Icon) > 0 {
+			if err := win.SetIcon(o.Icon); err != nil {
+				log.Printf("shell: set window icon: %v", err)
+			}
+		}
 		mainWindow.Store(win)
 		if o.BeforeClose != nil {
 			win.OnClose(func(e *mygo.CloseEvent) {

@@ -30,7 +30,7 @@ Write-Host '==> 前端资源体积报告'
 & go run ./tools/verify-vendor -report
 if ($LASTEXITCODE -ne 0) { Write-Warning '体积报告生成异常（已忽略，构建继续）' }
 
-# 3. 图标：缺失时才重新生成，改设计请先删除 assets\app.ico。
+# 3. 图标：缺失时才重新打包；改设计请替换 tools\genicon\png 下的 PNG 并删除 assets\app.ico。
 if (-not (Test-Path 'assets\app.ico')) {
   Write-Host '==> 生成图标'
   & go run ./tools/genicon
@@ -70,10 +70,10 @@ Write-Host '==> 生成资源文件'
 & $gviPath '-64' '-icon=assets/app.ico' '-manifest=assets/app.manifest' '-o=resource_windows_amd64.syso' '.build\versioninfo.json'
 if ($LASTEXITCODE -ne 0) { throw '生成资源文件失败' }
 
-Write-Host "==> 编译 dist\doci-x64-v$Version.exe"
+Write-Host "==> 编译 dist\doci-v$Version-windows-x64.exe"
 New-Item -ItemType Directory -Force 'dist' | Out-Null
-# 产物名带平台与版本号，便于分发时一眼看出对应版本。
-$out = "dist\doci-x64-v$Version.exe"
+# 产物名按 GitHub Release 常见约定：产品-版本-系统-架构[-setup].exe，便于分发时一眼看出对应版本与平台。
+$out = "dist\doci-v$Version-windows-x64.exe"
 
 # go build：-s -w 去掉调试信息，-H windowsgui 不弹控制台，-trimpath 不留本机路径。
 # -X mygo.production=1 关闭 mygo 开发者特性（IsDev=false），生产模式 DevTools 由页面选项显式关闭。
@@ -85,6 +85,8 @@ if ($LASTEXITCODE -ne 0) { throw "go build 失败（$out 是否正在运行？�
 Get-ChildItem 'dist\MarkdownDesk*.exe' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 Get-ChildItem 'dist\HTML-editor*.exe' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
+# 旧版命名（doci-x64-v<版本>.exe）清掉，避免 dist 里同时存在两份产物。
+Get-ChildItem 'dist\doci-x64-v*.exe' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
 
 # 以前版本把 exe 放在根目录，构建后顺手清掉，避免两份可执行文件混淆。
 Get-ChildItem 'MarkdownDesk*.exe' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
@@ -108,7 +110,7 @@ foreach ($c in $nsisCandidates) {
   if ($c -and (Test-Path $c)) { $nsis = (Resolve-Path $c).Path; break }
 }
 
-$setup = Join-Path $root "dist\doci-x64-v$Version-setup.exe"
+$setup = Join-Path $root "dist\doci-v$Version-windows-x64-setup.exe"
 if (-not $nsis) {
   Write-Warning '安装包未生成：未找到 makensis.exe（请安装 NSIS 3，或解压到 .build\nsis\nsis-3.10\，或设置 NSIS_HOME 指向 NSIS 目录）。便携版 exe 已生成。'
 } else {

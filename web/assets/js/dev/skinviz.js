@@ -95,7 +95,7 @@ export async function runSkinViz(ctx) {
   const layer = document.getElementById("menu-layer");
   const toolbar = document.getElementById("toolbar");
   const statusEl = document.getElementById("status");
-  const appBar = document.querySelector(".app-bar");
+  const statusBar = document.querySelector(".status-bar");
   const pane = document.querySelector(".outline-pane");
   const attachDialog = document.getElementById("attach-dialog");
   const attachHost = document.getElementById("attach-host");
@@ -180,7 +180,7 @@ export async function runSkinViz(ctx) {
 
     const v = {};
     pick(v, "menubar", bar, ["background-color", "color", "border-bottom-color"]);
-    pick(v, "titlebar", appBar, ["background-color", "color", "border-bottom-color"]);
+    pick(v, "statusbar", statusBar, ["background-color", "color", "border-top-color"]);
     pick(v, "toolbar", toolbar, ["background-color", "border-bottom-color"]);
     pick(v, "sidebar", pane, ["background-color", "color", "border-right-color"]);
     pick(v, "body", dom, ["background-color", "color", "caret-color"]);

@@ -26,6 +26,12 @@ var webFiles embed.FS
 //go:embed VERSION
 var buildVersion string
 
+// appIcon is the window icon (title bar and taskbar), rendered from
+// assets/app-icon.svg by tools/genicon.
+//
+//go:embed assets/app-256.png
+var appIcon []byte
+
 // buildTime is stamped by build.bat through -ldflags; a plain go build leaves
 // it empty and the About page says so.
 var buildTime string
@@ -188,6 +194,7 @@ func main() {
 		Title:       "doci",
 		Width:       1280,
 		Height:      820,
+		Icon:        appIcon,
 		Services:    []any{appSvc, docSvc, attachSvc, settingsSvc},
 		Geometry:    app.NewWindowStore(meta),
 		BeforeClose: appSvc.BeforeClose,
@@ -199,12 +206,22 @@ func main() {
 
 // smokePicker answers the system file dialogs while -smoke runs: the first
 // save-as hands back a path inside the data directory, the second one cancels;
-// open and insert cancel at once. Production leaves PickDialog nil and opens
-// the real dialogs (design 2.8.6).
+// the first HTML export picks a path inside the data directory, the next one
+// cancels; open and insert cancel at once. Production leaves PickDialog nil and
+// opens the real dialogs (design 2.8.6).
 func smokePicker(dir string) func(app.PickMode, string, string) ([]string, error) {
 	saves := 0
+	htmlExports := 0
 	target := filepath.Join(dir, "smoke-saveas.doci")
+	htmlTarget := filepath.Join(dir, "smoke-export.html")
 	return func(mode app.PickMode, _ string, _ string) ([]string, error) {
+		if mode == app.PickExportHtmlMode {
+			htmlExports++
+			if htmlExports == 1 {
+				return []string{htmlTarget}, nil
+			}
+			return nil, nil
+		}
 		if mode != app.PickSaveDocMode {
 			return nil, nil
 		}

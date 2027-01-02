@@ -67,16 +67,14 @@ export async function runDocCheck(api, text, hooks = {}) {
   await hooks.refreshRecents?.();
   const list = await api.recents();
   const head = list.items?.[0] ?? {};
-  const uiTitle = document.getElementById("doc-title")?.textContent ?? "";
   const rowTitle = document.querySelector("#recent-list .recent-item")?.textContent ?? "";
   const linked =
-    uiTitle === RENAMED_TITLE &&
     document.title === RENAMED_TITLE &&
     head.title === RENAMED_TITLE &&
     String(head.path).endsWith(RENAMED) &&
     rowTitle === RENAMED_TITLE;
   facts.push(
-    `rename=${linked ? "ok" : `ui:${uiTitle}|win:${document.title}|db:${head.title}|row:${rowTitle}`}`,
+    `rename=${linked ? "ok" : `win:${document.title}|db:${head.title}|row:${rowTitle}`}`,
   );
   facts.push(`recents=${Array.isArray(list.items) ? list.items.length : 0}`);
 
@@ -292,6 +290,127 @@ export async function runExportCheck({ api, insertFilesAsBytes, exportAttachment
   );
 }
 /**
+ * 导出为 HTML（作者反馈）：正文与附件打包成单文件——图片与文件附件转 data URI、
+ * 公式走 KaTeX、KaTeX 字体内联、图片布局写成内联样式；取消对话框不生成也不写盘。
+ * @param {{
+ *   api: object,
+ *   openPath: (path: string) => Promise<{ok: boolean, code?: string}>,
+ *   loadIntoView: (source: string) => void,
+ *   docEditor: object,
+ *   exportHtml: Function,
+ *   buildExportHtml: Function,
+ * }} options 依赖
+ * @returns {Promise<string>} 一行结论
+ */
+export async function runHtmlExportCheck({
+  api,
+  openPath,
+  loadIntoView,
+  docEditor,
+  exportHtml,
+  buildExportHtml,
+}) {
+  const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+  const opened = await openPath("smoke-attach.doci");
+  if (!opened.ok) {
+    return `html=open:${opened.code || "bad"}`;
+  }
+  const sample = [
+    "# 导出样本",
+    "",
+    "正文 **粗体** 与 `代码`。",
+    "",
+    '![图](attachment:k3m9f2a1 "w=50% align=center")',
+    "",
+    "[资料](attachment:t5n8b1c3)",
+    "",
+    "行内公式 $x^2$：",
+    "",
+    "$$",
+    "\\frac{a}{b}",
+    "$$",
+    "",
+    "- [ ] 未勾选任务",
+    "- [x] 已完成任务",
+    "  - [ ] 子任务",
+    "",
+    "| A | B |",
+    "| --- | --- |",
+    "| 1 | 2 |",
+    "",
+  ].join("\n");
+  loadIntoView(sample);
+  await sleep(400);
+  const built = await buildExportHtml({
+    api,
+    doc: docEditor.instance.state.doc,
+    title: "导出样本",
+  });
+  const html = built.html ?? "";
+  const parts = {
+    head: html.startsWith("<!doctype html>") && html.includes("<title>导出样本</title>"),
+    img:
+      html.includes('src="data:image/png;base64,') &&
+      html.includes("width:50%") &&
+      html.includes("margin-left:auto") &&
+      html.includes("margin-right:auto"),
+    file: html.includes('class="doci-export-file"') && html.includes("download="),
+    math: html.includes('class="katex"'),
+    font: html.includes("data:font/woff2;base64,"),
+    task:
+      html.includes('class="task-item"') &&
+      html.includes('class="task-item-body"') &&
+      html.includes('<input type="checkbox" disabled>') &&
+      html.includes('<input type="checkbox" disabled checked>') &&
+      html.includes(".doci-export li.task-item {") &&
+      html.includes("display: flex;"),
+    loose:
+      !html.includes("attachment:") &&
+      !html.includes("url(fonts/") &&
+      !html.includes("/vendor/"),
+    warn: Array.isArray(built.warnings) && built.warnings.length === 0,
+  };
+  // 取消分支用桩：对话框取消时不生成、不写盘。
+  let builds = 0;
+  let exports = 0;
+  const stub = {
+    pickExportHtmlPath: async () => ({ ok: false, code: "CANCEL", message: "已取消导出" }),
+    exportHtml: async () => {
+      exports += 1;
+      return { ok: true };
+    },
+  };
+  const cancelled = await exportHtml(stub, "导出样本", async () => {
+    builds += 1;
+    return { html: "<p>x</p>", warnings: [] };
+  });
+  parts.cancel =
+    cancelled.ok === false &&
+    cancelled.code === "CANCEL" &&
+    builds === 0 &&
+    exports === 0;
+  // 真实链路：-smoke 注入的对话框第一次给出 data 目录下的 smoke-export.html，
+  // 第二次取消；取消那次同样不生成、不写盘。
+  const done = await exportHtml(api, "导出样本", () =>
+    buildExportHtml({ api, doc: docEditor.instance.state.doc, title: "导出样本" }),
+  );
+  parts.save =
+    done.ok === true &&
+    String(done.path).endsWith("smoke-export.html") &&
+    Array.isArray(done.warnings) &&
+    done.warnings.length === 0;
+  let againBuilt = 0;
+  const again = await exportHtml(api, "导出样本", async () => {
+    againBuilt += 1;
+    return { html: "<p>x</p>", warnings: [] };
+  });
+  parts.again = again.ok === false && again.code === "CANCEL" && againBuilt === 0;
+  const bad = Object.entries(parts)
+    .filter(([, value]) => !value)
+    .map(([key]) => key);
+  return bad.length === 0 ? "html=ok" : `html=bad:${bad.join("/")}`;
+}
+/**
  * 附件列表的验收（M3-T8）：列表条数等于清单条数；点击列表项能定位正文块；
  * 右键弹出页面内菜单（导出/删除），Esc 关闭；损坏条目的导出按钮禁用。
  * @param {{
@@ -467,7 +586,7 @@ export async function runSkinCheck({ theme, docEditor, scroller }) {
   return `skin=${ok ? "ok" : "bad"}/worst=${Math.ceil(worst)}ms`;
 }
 /**
- * M4-T10：菜单栏验收。顶层恰 6 个、菜单项 32（含 2 个子菜单父项）、子菜单二级 12；
+ * M4-T10：菜单栏验收。顶层恰 6 个、菜单项 34（含 2 个子菜单父项）、子菜单二级 12；
  * 四种关闭触发（再次点击同一标题 / Esc / 点外部 / 窗口失焦）都收敛到 closeAll；
  * F10 把焦点移入菜单栏、↓ 展开并聚焦首个可用项；只读文档下"保存"置灰而"另存为"可用；
  * 全程正文与滚动位置不变。
@@ -490,7 +609,45 @@ export async function runMenuCheck({ menu, bar, docEditor, api, applyState }) {
       }
     }
   }
-  const itemsOk = items === 32 && subs === 12;
+  const itemsOk = items === 34 && subs === 12;
+
+  // 子菜单：入口项点击后二级面板必须真的展开，且入口项本身不能消失。
+  const subMenuOk = (menuId, subId) => {
+    titles.find((title) => title.dataset.menu === menuId)?.click();
+    const entry = document.querySelector(
+      `.menu-dropdown[data-menu="${menuId}"] .menu-item-sub[data-submenu="${subId}"]`,
+    );
+    entry?.click();
+    const panel = document.querySelector(`.menu-dropdown-sub[data-submenu="${subId}"]`);
+    const ok =
+      Boolean(entry && panel) &&
+      panel.hidden === false &&
+      entry.hidden === false &&
+      getComputedStyle(entry).display !== "none" &&
+      panel.querySelectorAll("[data-action-id]").length > 0;
+    menu.closeAll();
+    return ok;
+  };
+  const subOpenOk = subMenuOk("format", "heading") && subMenuOk("view", "skin");
+
+  // 勾选标记只给按下项：aria-checked=true 才有 ✓，未按下的可勾选项不能带 ✓。
+  const marksOk = (() => {
+    titles.find((title) => title.dataset.menu === "view")?.click();
+    const items = Array.from(
+      document.querySelectorAll('.menu-dropdown[data-menu="view"] [data-action-id]'),
+    );
+    let ok =
+      items.length > 0 && items.some((item) => item.getAttribute("aria-checked") === "false");
+    for (const item of items) {
+      const mark = item.querySelector(".menu-check")?.textContent ?? "";
+      const want = item.getAttribute("aria-checked") === "true" ? "✓" : "";
+      if (mark !== want) {
+        ok = false;
+      }
+    }
+    menu.closeAll();
+    return ok;
+  })();
 
   const scroller = document.querySelector(".app-body");
   const scroll0 = scroller?.scrollTop ?? 0;
@@ -553,7 +710,8 @@ export async function runMenuCheck({ menu, bar, docEditor, api, applyState }) {
   const closeOk = opened && reclick && escOk && outsideOk && blurOk;
   return (
     `menu=${topOk ? "6" : `bad:${titles.length}`} · ` +
-    `items=${itemsOk ? "32" : `${items}`} · sub=${subs} · ` +
+    `items=${itemsOk ? "34" : `${items}`} · sub=${subs} · subopen=${subOpenOk ? "ok" : "bad"} · ` +
+    `mark=${marksOk ? "ok" : "bad"} · ` +
     `close=${closeOk ? "ok" : `${opened}/${reclick}/${escOk}/${outsideOk}/${blurOk}`} · ` +
     `f10=${f10Ok ? "ok" : "bad"} · down=${downOk ? "ok" : "bad"} · ` +
     `ro=${roOk ? "ok" : `${roSave}/${roSaveAs}/${roQuiet}`} · ` +
@@ -625,14 +783,24 @@ export async function runToolbarCheck({ toolbar, docEditor, loadIntoView, switch
       break;
     }
   }
+  // 公式按钮插的是公式节点空模板（R-5.2.20 b），不是要等重新解析的纯文本。
   loadIntoView("");
   await wait(10);
   await press("insert.mathInline");
-  const inlineOk = docEditor.getMarkdown().includes("$");
+  const inlineNode = instance.state.doc.nodeAt(instance.state.selection.from);
+  const inlineOk =
+    inlineNode?.type.name === "inlineMath" &&
+    inlineNode.attrs.latex === "" &&
+    instance.view.dom.querySelectorAll(".doci-math-inline.doci-math-empty").length === 1;
   loadIntoView("");
   await wait(10);
   await press("insert.mathBlock");
-  const blockOk = docEditor.getMarkdown().includes("$$");
+  const blockDoc = instance.state.doc;
+  const blockOk =
+    blockDoc.firstChild?.type.name === "blockMath" &&
+    blockDoc.firstChild.attrs.latex === "" &&
+    instance.state.selection.from === 0 &&
+    instance.view.dom.querySelectorAll(".doci-math-block.doci-math-empty").length === 1;
   const cmdOk = hasTable && headerFocus && inlineOk && blockOk;
 
   await switchView("source");
@@ -987,7 +1155,7 @@ export async function runLifecycleCheck(ctx) {
   const reqOk =
     reqReply?.ok === true &&
     String(reqState.path).endsWith("smoke-draft.doci") &&
-    document.getElementById("doc-title")?.textContent === "smoke-draft";
+    document.title === "smoke-draft";
   facts.push(`openreq=${reqOk ? "ok" : "bad"}`);
 
   // 事件轮询回包形状：ok 且 events 恒为数组（空队列也是 []）。

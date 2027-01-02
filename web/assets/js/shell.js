@@ -1,9 +1,13 @@
 import { actionForKey, createActions, shortcutText } from "/assets/js/actions.js";
 import { api } from "/assets/js/ipc.js";
 import { createTheme, SKIN_IDS } from "/assets/js/theme.js";
-import { createEditor } from "/assets/js/editor/index.js";
+import { createEditor, parseMarkdownDoc } from "/assets/js/editor/index.js";
+import { buildExportHtml } from "/assets/js/export.js";
 import { createMenuBar } from "/assets/js/menu.js";
 import { createToolbar } from "/assets/js/toolbar.js";
+import { createTableTools } from "/assets/js/tabletools.js";
+import { createImageTools } from "/assets/js/imagelayout.js";
+import { applyHeadingNumbers } from "/assets/js/editor/numbering.js";
 import { placePopup } from "/assets/js/popup.js";
 import {
   kindOf,
@@ -36,24 +40,19 @@ import {
   deleteAttachment,
   draftAge,
   exportAttachment,
+  exportHtml,
   DRAFT_SUFFIX,
   insertBlob,
   insertPaths,
   renderAttachments,
   renderRecents,
   SIDEBAR_DEFAULT,
-  showTitle,
   showWindowTitle,
 } from "/assets/js/doc.js";
 
 const host = document.getElementById("editor-host");
 const sourceView = document.getElementById("source-view");
 const statusEl = document.getElementById("status");
-const titleEl = document.getElementById("doc-title");
-const viewButtons = {
-  wysiwyg: document.getElementById("view-wysiwyg"),
-  source: document.getElementById("view-source"),
-};
 const linkDialog = document.getElementById("link-dialog");
 const linkInput = document.getElementById("link-dialog-input");
 const confirmDialog = document.getElementById("confirm-dialog");
@@ -148,6 +147,7 @@ const actions = createActions({
     openDocument,
     saveDocument,
     saveAsDocument,
+    exportHtml: exportHtmlItem,
     openFind,
     openReplace,
     switchView,
@@ -163,6 +163,7 @@ const actions = createActions({
     cutSelection,
     copySelection,
     pasteClipboard,
+    headingNumbering,
   },
 });
 
@@ -193,6 +194,18 @@ const toolbar = createToolbar({
     }
     return "";
   },
+});
+// 表格上下文工具条（作者反馈）：光标进入表格时显示在表格旁，按钮同样走动作注册表。
+const tableTools = createTableTools({
+  editor: () => docEditor,
+  actions,
+  visible: () => current.readOnly !== true && viewMode === "wysiwyg",
+});
+// 图片布局工具条（作者反馈）：选中图片附件时显示在图片旁，调整宽度与对齐。
+const imageTools = createImageTools({
+  editor: () => docEditor,
+  actions,
+  visible: () => current.readOnly !== true && viewMode === "wysiwyg",
 });
 // 冒烟取证：插入附件的可见入口来自工具栏 #15（D-UI1）。
 const attachEntry = toolbar.buttons.find(
@@ -236,11 +249,13 @@ function applyState(state) {
     dirty: state.dirty,
     readOnly: state.readOnly,
   };
-  showTitle(titleEl, current.title);
+  showWindowTitle(current.title);
   setStatus(statusOf(state), state.warnings.join("；"));
   // 只读状态决定"文件→保存"的启用与否（R-5.6.12 禁用项必须置灰）。
   menu.refresh();
   toolbar.refresh();
+  tableTools.schedule();
+  imageTools.schedule();
 }
 
 function logUi(level, event, message) {
@@ -376,11 +391,7 @@ function renderView() {
   const isSource = viewMode === "source";
   host.hidden = isSource;
   sourceView.hidden = !isSource;
-  for (const [mode, button] of Object.entries(viewButtons)) {
-    const on = mode === viewMode;
-    button.classList.toggle("active", on);
-    button.setAttribute("aria-pressed", String(on));
-  }
+
   // 源码视图下 15 个控件全部禁用（禁用不隐藏，R-5.2.22）。
   toolbar.refresh();
 }
@@ -446,6 +457,8 @@ async function switchView(target = "") {
       sourceView.value = canonicalSource;
       viewMode = "source";
       renderView();
+      tableTools.refresh();
+      imageTools.refresh();
       sourceView.focus();
       if (lossyDiff) {
         // WARN_VIEW_DIFF（spec 5.2.3 第 5 条）：源码视图显示权威源原文。
@@ -466,6 +479,8 @@ async function switchView(target = "") {
       savedCursor = null;
     }
     docEditor.focus();
+    tableTools.schedule();
+    imageTools.schedule();
     const back = docEditor.getMarkdown();
     lossyDiff = sameWithinWhitelist(text, back) ? "" : differenceSummary(text, back);
     if (text !== submittedSource && !(await commitSource(text))) {
@@ -955,6 +970,8 @@ function toggleSidebar() {
     paneGrip.hidden = !sidebarVisible;
   }
   menu.refresh();
+  tableTools.schedule();
+  imageTools.schedule();
 }
 
 /**
@@ -999,6 +1016,22 @@ function cutSelection() {
 function copySelection() {
   docEditor?.focus();
   document.execCommand("copy");
+}
+
+/**
+ * 多级标题编号（作者反馈）：按全文大纲为所有级别标题添加或刷新编号。
+ * 文档没有标题时只在状态栏说明，不改正文。
+ */
+function headingNumbering() {
+  if (!docEditor) {
+    return;
+  }
+  const changed = applyHeadingNumbers(docEditor.instance);
+  if (changed === 0) {
+    setStatus("文档中没有标题，未添加编号");
+    return;
+  }
+  setStatus(`已更新 ${changed} 个标题编号`);
 }
 
 /** 粘贴（菜单/工具栏入口）：读系统剪贴板文本后插入正文；拒绝授权时提示用 Ctrl+V。 */
@@ -1137,9 +1170,10 @@ async function restoreDraft() {
     }
     applyState(await api.doc.state());
     loadIntoView(draft.source);
-    showTitle(titleEl, `${current.title}${DRAFT_SUFFIX}`);
     draftKeeper?.noteInput();
     setStatus("已恢复草稿", `草稿时间 ${new Date(draft.at).toLocaleString()}`);
+    // 恢复的草稿未保存，窗口标题标注来源（design 2.6.8）；setStatus 会重写标题，放在其后。
+    showWindowTitle(`${current.title}${DRAFT_SUFFIX}`);
   } catch (err) {
     reportCrash("恢复草稿失败", err);
   }
@@ -1377,6 +1411,43 @@ async function exportAttachmentItem(item) {
   }
   setStatus(`已导出 ${item.name}`);
   return reply;
+}
+
+/**
+ * 导出为 HTML（作者反馈）：当前视图的最新正文 → 单文件 HTML（附件内嵌、公式排版），
+ * 路径由系统另存为对话框给出，Go 侧写盘；不修改文档、附件与清单。
+ */
+async function exportHtmlItem() {
+  if (!docEditor) {
+    setStatus("编辑器尚未就绪");
+    return;
+  }
+  const title = current.title || "未命名文档";
+  const markdown = viewMode === "source" ? sourceView.value : docEditor.getMarkdown();
+  let docNode;
+  try {
+    docNode = viewMode === "source" ? parseMarkdownDoc(markdown) : docEditor.instance.state.doc;
+  } catch (err) {
+    reportCrash("导出 HTML 失败", err);
+    return;
+  }
+  let reply;
+  try {
+    reply = await exportHtml(api, title, () => buildExportHtml({ api, doc: docNode, title }));
+  } catch (err) {
+    setStatus("导出 HTML 失败", err?.message ?? String(err));
+    return;
+  }
+  if (!reply.ok) {
+    if (reply.code === "CANCEL") {
+      setStatus(statusOf(current));
+    } else {
+      fail("导出 HTML 失败", reply);
+    }
+    return;
+  }
+  const notes = Array.isArray(reply.warnings) ? reply.warnings : [];
+  setStatus(`已导出 HTML ${baseName(reply.path)}`, notes.join("；"));
 }
 
 /**
@@ -1794,14 +1865,7 @@ function handleKeydown(event) {
 
 function bindShortcuts() {
   window.addEventListener("keydown", handleKeydown);
-  // 视图入口只有这两个按钮（R-5.2.8）。
-  for (const [mode, button] of Object.entries(viewButtons)) {
-    button.addEventListener("click", () => {
-      if (viewMode !== mode) {
-        window.setTimeout(() => void switchView(mode), 0);
-      }
-    });
-  }
+
 }
 
 
@@ -1824,6 +1888,18 @@ try {
   // 工具栏按下态：事务与选区变化合并节流刷新（≤200ms，R-5.2.21）。
   docEditor.instance.on("transaction", () => toolbar.schedule());
   docEditor.instance.on("selectionUpdate", () => toolbar.schedule());
+  // 表格与图片工具条跟随节点位置与按钮可用性刷新。
+  docEditor.instance.on("transaction", () => tableTools.schedule());
+  docEditor.instance.on("selectionUpdate", () => tableTools.schedule());
+  docEditor.instance.on("update", () => tableTools.schedule());
+  docEditor.instance.on("transaction", () => imageTools.schedule());
+  docEditor.instance.on("selectionUpdate", () => imageTools.schedule());
+  docEditor.instance.on("update", () => imageTools.schedule());
+  // 侧栏拖拽/滚动会改变工具条锚点位置。
+  document.querySelector(".app-body")?.addEventListener("scroll", () => tableTools.schedule());
+  paneGrip?.addEventListener("pointermove", () => tableTools.schedule());
+  document.querySelector(".app-body")?.addEventListener("scroll", () => imageTools.schedule());
+  paneGrip?.addEventListener("pointermove", () => imageTools.schedule());
 
   bindShortcuts();
   // 拖放（M3-T5）：DOM drop 事件拿不到绝对路径，改由 mygo 的 mygo:file-drop 提供；
@@ -1837,7 +1913,7 @@ try {
   setAttachmentOpener(openAttachmentPreview);
   setAttachmentDeleter(removeAttachment);
   setAttachmentExporter(exportAttachmentItem);
-  // 插入附件的入口已移到工具栏 #15 与「插入→附件」（D-UI1），app-bar 不再有按钮。
+  // 插入附件的入口在工具栏 #15 与「插入→附件」（D-UI1）。
   bindAttachmentMenu();
   applyState(state);
   draftKeeper = createDraftKeeper({
@@ -1923,7 +1999,9 @@ try {
       runFindCheck,
       runPasteCheck,
       runRoundtripCheck,
+      runFeatureCheck,
       runPreview4Check,
+      runImageLayoutCheck,
     } = await import("/assets/js/dev/editorcheck.js");
     const editorLine = runEditorCheck();
     const mdLine = await runMarkdownCheck(api.doc, docEditor);
@@ -1945,6 +2023,7 @@ try {
       runDropCheck,
       runDeleteCheck,
       runExportCheck,
+      runHtmlExportCheck,
       runAttachmentListCheck,
       runShortcutCheck,
       runSkinCheck,
@@ -1966,6 +2045,22 @@ try {
       openPath: smokeOpen,
       attachments: refreshAttachments,
       docEditor,
+    });
+    // 作者反馈：图片布局工具条（宽度/对齐写回 Markdown 标题位，往返不丢）。
+    const imgLayoutLine = await runImageLayoutCheck({
+      openPath: smokeOpen,
+      loadIntoView,
+      docEditor,
+      actions,
+    });
+    // 作者反馈：导出为 HTML 走系统对话框与 Go 写盘，取消不生成也不写盘。
+    const htmlLine = await runHtmlExportCheck({
+      api,
+      openPath: smokeOpen,
+      loadIntoView,
+      docEditor,
+      exportHtml,
+      buildExportHtml,
     });
     // M3-T4：二次确认的取消/重试两条分支，以及失败路径的错误码。
     const limitLine = await runAttachLimitCheck({ api, insertPaths });
@@ -2003,7 +2098,9 @@ try {
     });
     const pasteLine = await runPasteCheck({ loadIntoView, docEditor });
     const roundLine = await runRoundtripCheck({ loadIntoView, docEditor });
-    // M4-T10：顶层 6 个菜单、32 个菜单项、子菜单二级 12 项，且关闭收敛有效。
+    // 作者反馈批次：标题编号、代码块增强、表格工具条、任务列表、Excel 标题、两列布局。
+    const featureLine = await runFeatureCheck({ docEditor, loadIntoView, actions });
+    // M4-T10：顶层 6 个菜单、34 个菜单项、子菜单二级 12 项，且关闭收敛有效。
     const menuLine = await runMenuCheck({
       menu,
       bar: menuBar,
@@ -2062,7 +2159,8 @@ try {
       `${mathLine} · ${docLine} · ${line} · ${outlineLine} · ${findLine} · ${shortcutLine} · ` +
       `${skinLine} · ${menuLine} · ${toolsLine} · ${dialogLine} · ${dataLine} · ${windowLine} · ` +
       `${pasteLine} · ` +
-      `${roundLine} · ${attachLine} · ${limitLine} · ${dropLine} · ${deleteLine} · ` +
+      `${roundLine} · ${featureLine} · ${attachLine} · ${imgLayoutLine} · ${htmlLine} · ` +
+      `${limitLine} · ${dropLine} · ${deleteLine} · ` +
       `${exportLine} · ${listLine} · ${draftTimerLine} · ${preview4Line} · ${lifecycleLine}`;
     titleLocked = true;
   }
